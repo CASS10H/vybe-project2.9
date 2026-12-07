@@ -50,6 +50,7 @@ class PlaybackService : MediaSessionService() {
     private var bufferDesde = 0L
     private var ultimoPulso = 0L
     private var erroPendente = false
+    private var ultimoSeq = -1
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -242,7 +243,7 @@ class PlaybackService : MediaSessionService() {
         if (erros >= MAX_ERROS) {
             // Desistiu desta faixa: avisa o servidor para seguir a fila, em vez de deixar
             // o app mudo esperando um "terminou" que nunca vem.
-            val seq = PlayerHub.seqCarregado
+            val seq = if (PlayerHub.seqCarregado >= 0) PlayerHub.seqCarregado else ultimoSeq
             erros = 0
             erroPendente = false
             if (seq >= 0) Backend.falhou(seq, motivo.ifBlank { "o player não conseguiu tocar" })
@@ -259,9 +260,15 @@ class PlaybackService : MediaSessionService() {
         }, 1200L * erros)
     }
 
-    /** Zera a contagem de erros quando a faixa muda: o problema era da anterior. */
+    /**
+     * Zera a contagem de erros quando chega uma faixa nova. O -1 é o "sem faixa" que a
+     * recuperação grava antes de recarregar: se ele zerasse a contagem, a retentativa
+     * nunca terminaria e a faixa ruim ficaria em loop.
+     */
     private fun acompanharFaixa() {
         val seq = PlayerHub.seqCarregado
+        if (seq < 0) return
+        ultimoSeq = seq
         if (seq == seqVisto) return
         seqVisto = seq
         erros = 0

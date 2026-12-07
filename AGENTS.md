@@ -986,8 +986,8 @@ fundo preto desde o primeiro frame e, no Android 12+, splash do sistema com o í
   `tocarAgora(` em vez de `api('/api/tocar'`.
 - `version.json` → 1.0.5 / 86. Build:
   `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/workspace/android-sdk VYBE_BUILD_PYTHON=$(uv python find 3.11) /workspace/tools/gradle-8.11.1/bin/gradle assembleRelease --no-daemon`
-  → `app/build/outputs/apk/release/VYBE-release.apk` (48.348.066 B,
-  sha256 `664d2b42…f6e9be`, `versionCode 86`), cópia em
+  → `app/build/outputs/apk/release/VYBE-release.apk` (48.348.069 B,
+  sha256 `d868067a…722aed`, `versionCode 86`), cópia em
   `/workspace/public/APKs/VYBE-1.0.5.apk` + `.sha256`.
 - Ambiente novo (sem JDK): `sudo apt-get install -y openjdk-21-jdk-headless unzip` e
   `uv python install 3.11`; o `.venv` de `/workspace` continua apontando para o Python do
