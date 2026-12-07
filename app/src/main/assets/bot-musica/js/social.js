@@ -22,8 +22,9 @@ const socIniciais = p => esc((p.nome || p.handle || '?').trim().charAt(0).toUppe
 const socAvatar = (p, classe = '') => `<span class="av soc-av ${classe}" data-l="${socIniciais(p)}">${p.avatar
   ? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<b class="soc-ini" aria-hidden="true">${socIniciais(p)}</b>`}</span>`;
 
+const socTag = t => `<span class="tg ${esc(t.classe || '')}"${t.cor ? ` style="--tg-cor:${esc(t.cor)}"` : ''}>${ic(t.simbolo || 'tag')}${esc(t.rotulo)}</span>`;
 const socTags = tags => (tags || []).length
-  ? `<span class="soc-tags">${tags.map(t => `<span class="tg ${esc(t.classe || '')}">${ic(t.simbolo || 'tag')}${esc(t.rotulo)}</span>`).join('')}</span>`
+  ? `<span class="soc-tags">${tags.map(socTag).join('')}</span>`
   : '';
 
 /* Estados: vazio compacto com ícone (e ação opcional) e esqueleto de carregamento. */

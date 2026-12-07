@@ -361,6 +361,7 @@ async function iniciar() {
   $('#om_url').textContent = o + '/overlay/' + eu.overlay + '/musicas'; $('#bomcopy').dataset.copy = o + '/overlay/' + eu.overlay + '/musicas';
   seqAtual = null;
   loadFavs(); loadRecoPrefs(); loadRecommendations(); loadDescobertas(); loadDownloads(); loadHomeShelves(); refresh(); carregarConvites(); carregarAtualizacoes(false);
+  ligarTagsAdmin(); carregarTagsAdmin();
   verificarAtualizacaoObrigatoria();
   if (window.TikMusicAuth) sincronizar().then(x => { if (x.ok) { loadFavs(); loadLib(); loadPlaylists(); } else if (x.erro) console.warn('[Supabase]', x.erro); }).catch(e => console.warn('[Supabase sync]', e));
 }
@@ -1424,6 +1425,210 @@ function atualizarBlocoAdmin() {
   if (bloco && card) bloco.style.display = card.style.display === 'none' ? 'none' : '';
 }
 
+
+// ---------------- tags de perfil (administração) ----------------
+let tagsCatalogo = [];
+let tagsEditando = '';
+let tagApagarArmada = '', tagApagarTimer = 0;
+
+function pillTag(t) {
+  const cor = t && t.cor ? ' style="--tg-cor:' + esc(t.cor) + '"' : '';
+  return '<span class="tg ' + esc((t && t.classe) || '') + '"' + cor + '>' +
+    ic((t && t.simbolo) || 'tag') + esc((t && t.rotulo) || '') + '</span>';
+}
+
+function mostrarBlocoTags(admin) {
+  const bloco = $('#sis-tags');
+  if (bloco) bloco.style.display = admin ? '' : 'none';
+}
+
+async function carregarTagsAdmin() {
+  if (!$('#tags-card')) return;
+  let r;
+  try { r = await api('/api/admin/tags', undefined, 'GET', {silencioso:true}); }
+  catch { r = {ok:false, erro:'Não foi possível consultar as tags.'}; }
+  if (!r || !r.ok) { mostrarBlocoTags(false); return; }
+  mostrarBlocoTags(true);
+  tagsCatalogo = Array.isArray(r.catalogo) ? r.catalogo : [];
+  renderTagsAdmin();
+}
+
+function renderTagsAdmin() {
+  const lista = $('#tags-lista');
+  if (!lista) return;
+  if (!tagsCatalogo.length) {
+    lista.innerHTML = '<p class="gd">Nenhuma tag no catálogo. Crie a primeira em “Nova tag”.</p>';
+    return;
+  }
+  lista.innerHTML = tagsCatalogo.map(t => {
+    const quantos = Number(t.usuarios || 0);
+    const resumo = [t.codigo, quantos + (quantos === 1 ? ' pessoa' : ' pessoas')]
+      .concat(t.concedivel === false ? ['não concedível'] : []).join(' · ');
+    return '<div class="tag-item">' + pillTag(t) +
+      '<div class="tag-item-info"><small class="gd">' + esc(resumo) + '</small>' +
+      (t.descricao ? '<small class="gd">' + esc(t.descricao) + '</small>' : '') + '</div>' +
+      '<button class="ib" data-tag-edit="' + esc(t.codigo) + '" aria-label="Editar ' + esc(t.rotulo) + '">' + ic('edit') + '</button>' +
+      '<button class="ib" data-tag-del="' + esc(t.codigo) + '" aria-label="Apagar ' + esc(t.rotulo) + '">' + ic('trash') + '</button>' +
+      '</div>';
+  }).join('');
+}
+
+function abrirFormTag(codigo) {
+  const form = $('#tags-form');
+  if (!form) return;
+  const tag = codigo ? tagsCatalogo.find(t => t.codigo === codigo) : null;
+  tagsEditando = tag ? tag.codigo : '';
+  $('#tags-form-titulo').textContent = tag ? 'Editar ' + tag.rotulo : 'Nova tag';
+  $('#tag-codigo').value = tag ? tag.codigo : '';
+  $('#tag-codigo').disabled = !!tag;
+  $('#tag-rotulo').value = tag ? tag.rotulo : '';
+  $('#tag-desc').value = tag ? (tag.descricao || '') : '';
+  $('#tag-ordem').value = String(tag ? tag.ordem : (tagsCatalogo.length ? Math.max(...tagsCatalogo.map(t => Number(t.ordem || 0))) + 1 : 1));
+  $('#tag-concedivel').checked = tag ? tag.concedivel !== false : true;
+  $('#tag-msg').textContent = '';
+  form.hidden = false;
+  $('#tag-rotulo').focus();
+}
+
+function fecharFormTag() {
+  const form = $('#tags-form');
+  if (form) form.hidden = true;
+  tagsEditando = '';
+}
+
+async function salvarTagUI() {
+  const codigo = tagsEditando || ($('#tag-codigo').value || '').trim().toLowerCase();
+  if (!codigo) { $('#tag-msg').textContent = 'Informe o código da tag.'; return; }
+  const dados = {
+    rotulo: ($('#tag-rotulo').value || '').trim(),
+    descricao: ($('#tag-desc').value || '').trim(),
+    ordem: Number($('#tag-ordem').value || 0),
+    concedivel: !!$('#tag-concedivel').checked,
+  };
+  const botao = $('#tag-salvar');
+  botao.classList.add('busy');
+  try {
+    const r = await api('/api/admin/tags/' + encodeURIComponent(codigo), dados, 'PUT');
+    if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível salvar a tag.');
+    toast('Tag ' + (r.tag && r.tag.rotulo ? r.tag.rotulo : codigo) + ' salva');
+    fecharFormTag();
+    await carregarTagsAdmin();
+  } catch (e) {
+    $('#tag-msg').textContent = e.message;
+  } finally { botao.classList.remove('busy'); }
+}
+
+async function apagarTagUI(codigo, botao) {
+  if (tagApagarArmada !== codigo) {
+    tagApagarArmada = codigo;
+    clearTimeout(tagApagarTimer);
+    tagApagarTimer = setTimeout(() => { tagApagarArmada = ''; if (botao) botao.classList.remove('perigo'); }, 4000);
+    if (botao) botao.classList.add('perigo');
+    $('#tag-msg').textContent = 'Toque de novo para apagar a tag ' + codigo + '.';
+    return;
+  }
+  tagApagarArmada = '';
+  clearTimeout(tagApagarTimer);
+  try {
+    const r = await api('/api/admin/tags/' + encodeURIComponent(codigo), undefined, 'DELETE');
+    if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível apagar a tag.');
+    $('#tag-msg').textContent = '';
+    toast('Tag ' + codigo + ' apagada');
+    if (tagsEditando === codigo) fecharFormTag();
+    await carregarTagsAdmin();
+  } catch (e) {
+    $('#tag-msg').textContent = e.message;
+    if (botao) botao.classList.remove('perigo');
+  }
+}
+
+function renderPessoasTags(pessoas) {
+  const alvo = $('#tags-pessoas');
+  if (!alvo) return;
+  if (!pessoas.length) { alvo.innerHTML = '<p class="gd">Ninguém encontrado com esse @.</p>'; return; }
+  const concediveis = tagsCatalogo.filter(t => t.concedivel !== false);
+  alvo.innerHTML = pessoas.map(p => {
+    const tem = new Set((p.tags || []).map(t => t.codigo));
+    const botoes = concediveis.length
+      ? concediveis.map(t => {
+          const ativo = tem.has(t.codigo);
+          return '<button class="tag-toggle' + (ativo ? ' on' : '') + '" data-tag-toggle="' + esc(t.codigo) +
+            '" data-handle="' + esc(p.handle) + '" aria-pressed="' + (ativo ? 'true' : 'false') + '">' +
+            ic(t.simbolo || 'tag') + esc(t.rotulo) + '</button>';
+        }).join('')
+      : '<span class="gd">Nenhuma tag concedível no catálogo.</span>';
+    return '<div class="tag-pessoa"><div class="tag-pessoa-id"><b>@' + esc(p.handle) + '</b>' +
+      '<small class="gd">' + esc(p.nome || '') + '</small></div>' +
+      '<div class="tag-pessoa-tags">' + botoes + '</div></div>';
+  }).join('');
+}
+
+async function buscarPessoasTags() {
+  const alvo = $('#tags-pessoas');
+  const termo = (($('#tags-busca') && $('#tags-busca').value) || '').trim();
+  if (!alvo) return;
+  alvo.innerHTML = '<p class="gd">Buscando…</p>';
+  let r;
+  try { r = await api('/api/admin/tags/usuarios?busca=' + encodeURIComponent(termo), undefined, 'GET', {silencioso:true}); }
+  catch (e) { alvo.innerHTML = ''; $('#tag-msg').textContent = e.message; return; }
+  if (!r || !r.ok) {
+    alvo.innerHTML = '';
+    $('#tag-msg').textContent = (r && r.erro) || 'Não foi possível buscar as pessoas.';
+    return;
+  }
+  renderPessoasTags(Array.isArray(r.pessoas) ? r.pessoas : []);
+}
+
+async function alternarTag(handle, codigo, ativo) {
+  try {
+    const r = ativo
+      ? await api('/api/admin/tags', {handle, tag: codigo}, 'POST')
+      : await api('/api/admin/tags/' + encodeURIComponent(codigo) + '/' + encodeURIComponent(handle), undefined, 'DELETE');
+    if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível alterar a tag.');
+    toast((ativo ? 'Tag concedida a @' : 'Tag retirada de @') + handle);
+    await carregarTagsAdmin();
+    await buscarPessoasTags();
+  } catch (e) {
+    $('#tag-msg').textContent = e.message;
+  }
+}
+
+let tagsLigadas = false;
+function ligarTagsAdmin() {
+  if (tagsLigadas) return;
+  tagsLigadas = true;
+  const lista = $('#tags-lista');
+  if (lista) {
+    lista.addEventListener('click', ev => {
+      const editar = ev.target.closest('[data-tag-edit]');
+      if (editar) { abrirFormTag(editar.dataset.tagEdit); return; }
+      const apagar = ev.target.closest('[data-tag-del]');
+      if (apagar) apagarTagUI(apagar.dataset.tagDel, apagar);
+    });
+  }
+  const pessoas = $('#tags-pessoas');
+  if (pessoas) {
+    pessoas.addEventListener('click', ev => {
+      const botao = ev.target.closest('[data-tag-toggle]');
+      if (!botao) return;
+      const ativo = botao.getAttribute('aria-pressed') !== 'true';
+      botao.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+      alternarTag(botao.dataset.handle, botao.dataset.tagToggle, ativo);
+    });
+  }
+  const nova = $('#tags-nova');
+  if (nova) nova.addEventListener('click', () => abrirFormTag(''));
+  const atualizar = $('#tags-atualizar');
+  if (atualizar) atualizar.addEventListener('click', () => carregarTagsAdmin());
+  const cancelar = $('#tag-cancelar');
+  if (cancelar) cancelar.addEventListener('click', fecharFormTag);
+  const salvar = $('#tag-salvar');
+  if (salvar) salvar.addEventListener('click', salvarTagUI);
+  const buscar = $('#tags-buscar');
+  if (buscar) buscar.addEventListener('click', buscarPessoasTags);
+  const campo = $('#tags-busca');
+  if (campo) campo.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); buscarPessoasTags(); } });
+}
 
 async function carregarConvites() {
   const card = $('#convites-card');

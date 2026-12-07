@@ -29,8 +29,9 @@ _CAPA_SUPORTADA: dict[str, bool] = {}
 JANELA_DIAS = 30
 MIN_OUVINTES = 2
 
-# As telas usam a chave da tag para escolher o símbolo e a cor; nenhuma delas depende
-# só da cor — o rótulo escrito sempre acompanha.
+# Estilo das tags conhecidas. O catálogo de verdade é `public.member_tags` (o admin
+# cria, renomeia e apaga pela tela de Configurações); este dicionário só define o
+# símbolo e a cor das tags de fábrica e serve de reserva quando a nuvem não responde.
 TAGS_CONHECIDAS = {
     "membro": {"rotulo": "MEMBRO", "simbolo": "user", "classe": "t-membro"},
     "beta": {"rotulo": "BETA TESTER", "simbolo": "flask", "classe": "t-beta"},
@@ -38,6 +39,16 @@ TAGS_CONHECIDAS = {
     "verificado": {"rotulo": "VERIFICADO", "simbolo": "check", "classe": "t-verificado"},
     "staff": {"rotulo": "STAFF", "simbolo": "shield", "classe": "t-staff"},
 }
+TAG_CODIGO_RE = re.compile(r"^[a-z][a-z0-9_]{1,19}$")
+TAG_ROTULO_MAX = 24
+TAG_DESCRICAO_MAX = 120
+TAG_ORDEM_MAX = 999
+# Tags criadas pelo admin não têm cor no banco: a cor sai do código, estável entre
+# aparelhos (o mesmo hash, a mesma cor) e sempre acompanhada do rótulo escrito.
+CORES_TAG = ("#9fd6ff", "#f2c94c", "#ffb86b", "#c9a6ff",
+             "#7ee787", "#ff9db1", "#8ab4ff", "#f5a3ff")
+CATALOGO_SEGUNDOS = 120
+_catalogo_cache: dict = {"quando": 0.0, "dados": None}
 
 
 class SocialError(RuntimeError):
@@ -199,12 +210,132 @@ async def _rpc(token, funcao, corpo):
 
 
 # ------------------------------------------------------------------ forma dos dados
-def _tag(codigo) -> dict:
-    meta = TAGS_CONHECIDAS.get(str(codigo or "").lower())
-    if not meta:
-        return {"codigo": str(codigo or ""), "rotulo": str(codigo or "").upper(),
-                "simbolo": "tag", "classe": "t-outra"}
-    return {"codigo": str(codigo).lower(), **meta}
+def cor_da_tag(codigo: str) -> str:
+    """Cor estável a partir do código: o mesmo valor em qualquer aparelho."""
+    total = sum((i + 1) * ord(c) for i, c in enumerate(str(codigo or "")))
+    return CORES_TAG[total % len(CORES_TAG)]
+
+
+def _estilo(codigo: str) -> dict:
+    meta = TAGS_CONHECIDAS.get(codigo)
+    if meta:
+        return {"simbolo": meta["simbolo"], "classe": meta["classe"], "cor": ""}
+    return {"simbolo": "tag", "classe": "t-custom", "cor": cor_da_tag(codigo)}
+
+
+def _tag(codigo, catalogo=None) -> dict:
+    chave = str(codigo or "").strip().lower()
+    meta = (catalogo or {}).get(chave)
+    if meta:
+        return dict(meta)
+    estilo = _estilo(chave)
+    base = TAGS_CONHECIDAS.get(chave) or {}
+    return {"codigo": chave, "rotulo": base.get("rotulo") or chave.upper(),
+            "descricao": "", "ordem": 0, "concedivel": True, **estilo}
+
+
+def _tag_do_catalogo(linha) -> dict:
+    codigo = str(linha.get("codigo") or "").strip().lower()
+    return {
+        "codigo": codigo,
+        "rotulo": str(linha.get("rotulo") or codigo.upper())[:TAG_ROTULO_MAX],
+        "descricao": str(linha.get("descricao") or "")[:TAG_DESCRICAO_MAX],
+        "ordem": int(linha.get("ordem") or 0),
+        "concedivel": bool(linha.get("concedivel", True)),
+        **_estilo(codigo),
+    }
+
+
+async def catalogo_tags(token, forcar=False) -> dict:
+    """Código → tag completa. Cai para as tags de fábrica se a nuvem não responder."""
+    if not forcar and _catalogo_cache["dados"] is not None \
+            and time.time() - _catalogo_cache["quando"] < CATALOGO_SEGUNDOS:
+        return _catalogo_cache["dados"]
+    try:
+        linhas = await _lista(token, "member_tags",
+                              select="codigo,rotulo,descricao,ordem,concedivel",
+                              order="ordem.asc,codigo.asc")
+    except SocialError:
+        return {c: _tag(c) for c in TAGS_CONHECIDAS}
+    dados = {}
+    for linha in linhas or []:
+        tag = _tag_do_catalogo(linha)
+        if tag["codigo"]:
+            dados[tag["codigo"]] = tag
+    if not dados:
+        dados = {c: _tag(c) for c in TAGS_CONHECIDAS}
+    _catalogo_cache.update({"quando": time.time(), "dados": dados})
+    return dados
+
+
+def _limpar_codigo_tag(valor) -> str:
+    codigo = str(valor or "").strip().lower()
+    if not TAG_CODIGO_RE.fullmatch(codigo):
+        raise SocialError("O código da tag precisa ter 2 a 20 caracteres, começar por letra "
+                          "e usar só letras sem acento, números ou _.", 400)
+    return codigo
+
+
+def _limpar_rotulo_tag(valor) -> str:
+    rotulo = re.sub(r"\s+", " ", str(valor or "")).strip()[:TAG_ROTULO_MAX]
+    if len(rotulo) < 2:
+        raise SocialError("Escreva o nome que aparece no perfil (2 a 24 letras).", 400)
+    return rotulo
+
+
+async def salvar_tag(token, dados: dict, codigo: str = "") -> dict:
+    """Cria ou atualiza uma tag do catálogo. A RLS do Supabase exige admin."""
+    chave = _limpar_codigo_tag(codigo or (dados or {}).get("codigo"))
+    rotulo = _limpar_rotulo_tag((dados or {}).get("rotulo"))
+    corpo = {
+        "codigo": chave,
+        "rotulo": rotulo,
+        "descricao": str((dados or {}).get("descricao") or "")[:TAG_DESCRICAO_MAX],
+        "ordem": max(0, min(TAG_ORDEM_MAX, int((dados or {}).get("ordem") or 0))),
+        "concedivel": bool((dados or {}).get("concedivel", True)),
+    }
+    await _pedido(token, "POST", "member_tags", corpo=corpo,
+                  prefer="resolution=merge-duplicates,return=minimal")
+    _catalogo_cache.update({"quando": 0.0, "dados": None})
+    return _tag_do_catalogo(corpo)
+
+
+async def apagar_tag(token, codigo) -> dict:
+    """Apaga a tag; recusa quando alguém ainda a usa (o FK apagaria os vínculos)."""
+    chave = _limpar_codigo_tag(codigo)
+    if chave == "membro":
+        raise SocialError("MEMBRO é a tag de cadastro: não pode ser apagada.", 400)
+    uso = await uso_das_tags(token)
+    if uso.get(chave):
+        raise SocialError(f"{uso[chave]} pessoa(s) ainda usam essa tag. "
+                          "Tire a tag de todo mundo antes de apagar.", 409)
+    await _pedido(token, "DELETE", "member_tags", params={"codigo": f"eq.{chave}"},
+                  prefer="return=minimal")
+    _catalogo_cache.update({"quando": 0.0, "dados": None})
+    return {"ok": True, "codigo": chave}
+
+
+async def uso_das_tags(token) -> dict:
+    """Quantas pessoas ativas têm cada tag."""
+    linhas = await _lista(token, "user_tags", select="tag", revoked_at="is.null")
+    contagem: dict[str, int] = {}
+    for linha in linhas or []:
+        codigo = str(linha.get("tag") or "").lower()
+        if codigo:
+            contagem[codigo] = contagem.get(codigo, 0) + 1
+    return contagem
+
+
+async def usuarios_com_tags(token, termo="", limite=20) -> list[dict]:
+    """Pessoas (com as tags) para conceder/retirar na tela de administração."""
+    params = {"select": "id,handle,display_name", "limit": limite, "order": "handle.asc"}
+    busca = normalizar_handle(termo)
+    if busca:
+        params["handle"] = f"ilike.*{busca}*"
+    linhas = await _lista(token, "profiles", **params)
+    ids = [str(l.get("id")) for l in linhas or []]
+    tags = await _tags_por_usuario(token, ids)
+    return [_perfil(l, None, tags.get(str(l.get("id")))) for l in linhas or []]
 
 
 def _perfil(linha, contagens=None, tags=None) -> dict:
@@ -222,7 +353,7 @@ def _perfil(linha, contagens=None, tags=None) -> dict:
         "seguidores": int(contagem.get("seguidores") or 0),
         "seguindo": int(contagem.get("seguindo") or 0),
         "publicacoes": int(contagem.get("publicacoes") or 0),
-        "tags": [_tag(t) for t in (tags or [])],
+        "tags": list(tags or []),
     }
 
 
@@ -235,16 +366,19 @@ async def _contagens(token, ids) -> dict:
 
 
 async def _tags_por_usuario(token, ids) -> dict:
+    """Tags já resolvidas (rótulo, símbolo e cor) por usuário."""
     ids = [i for i in {str(x or "") for x in ids} if UUID_RE.fullmatch(i)]
     if not ids:
         return {}
     linhas = await _lista(token, "user_tags", select="user_id,tag", revoked_at="is.null",
                           user_id=f"in.({','.join(ids)})")
-    saida: dict[str, list[str]] = {}
+    catalogo = await catalogo_tags(token)
+    saida: dict[str, list[dict]] = {}
     for linha in linhas or []:
-        saida.setdefault(str(linha.get("user_id")), []).append(str(linha.get("tag")))
+        tag = _tag(linha.get("tag"), catalogo)
+        saida.setdefault(str(linha.get("user_id")), []).append(tag)
     for chave in saida:
-        saida[chave].sort(key=lambda t: list(TAGS_CONHECIDAS).index(t) if t in TAGS_CONHECIDAS else 99)
+        saida[chave].sort(key=lambda t: (t.get("ordem") or 0, t.get("codigo") or ""))
     return saida
 
 

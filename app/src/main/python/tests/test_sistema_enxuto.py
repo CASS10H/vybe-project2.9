@@ -58,13 +58,14 @@ class SistemaEnxutoTest(unittest.TestCase):
 
     def test_grupos_recolhiveis(self):
         grupos = [f for f in _filhos() if f[0] == "details"]
-        self.assertEqual([f[1] for f in grupos], ["sis-aparelhos", "sis-admin", "sis-sobre"])
+        self.assertEqual([f[1] for f in grupos], ["sis-aparelhos", "sis-admin", "sis-tags", "sis-sobre"])
         for _, ident, classe in grupos:
             self.assertIn("sis-mais", classe.split(), ident)
 
     def test_administracao_comeca_oculta(self):
-        trecho = HTML[HTML.index('id="sis-admin"'):]
-        self.assertIn('style="display:none"', trecho[:60])
+        for ident in ("sis-admin", "sis-tags"):
+            trecho = HTML[HTML.index('id="%s"' % ident):]
+            self.assertIn('style="display:none"', trecho[:60], ident)
 
     def test_nada_sumiu_de_verdade(self):
         for ident in ("update-card", "privacidade-card", "offline-card", "remoto-card",

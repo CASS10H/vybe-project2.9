@@ -1173,3 +1173,41 @@ o app bloqueia até a versão instalada atender. Docs: `docs/VYBE-ATUALIZACAO-OB
   Publicada em 07/12/2026 (release id `471754386`, commit `cbce0d6` na `main`, tag `v1.0.8`).
   Conferido: `releases/latest/download/versoes.json` devolve `atual: 1.0.8`, `minima: 0` e o
   APK responde 200 com 48.378.324 B. `/workspace/public/index.html` atualizado para a 1.0.8.
+
+## Tags de perfil: gestão pelo admin (1.0.9, code 90)
+O admin reclamou que só existia a tag "membro" e que não tinha controle nenhum.
+Agora o catálogo `public.member_tags` é editável pelo app. Doc:
+`docs/VYBE-TAGS-ADMIN.md`.
+
+- **Sem migração nova**: `supabase/social/02-relacoes.sql` já cria `member_tags`
+  `(codigo, rotulo, descricao, ordem, concedivel)` com as 6 tags de fábrica e
+  `03-politicas.sql` já dá `select` para conta autenticada e `all` para `eh_admin()`.
+  `user_tags.tag` tem FK com `on delete cascade` — por isso apagar tag em uso é recusado
+  no servidor (409), senão o vínculo de todo mundo sumiria calado.
+- **`social.py`**: `TAGS_CONHECIDAS` deixou de ser a lista de tags e virou só o *estilo*
+  das tags de fábrica (símbolo/classe); o catálogo real vem de `catalogo_tags(token)`
+  (cache de 2 min, invalidado a cada escrita, cai para as de fábrica se a nuvem falhar).
+  Novos: `cor_da_tag` (cor estável por hash do código), `_tag(codigo, catalogo)`,
+  `salvar_tag`, `apagar_tag`, `uso_das_tags`, `usuarios_com_tags`. `_tags_por_usuario`
+  agora devolve **dicts** prontos (codigo/rotulo/simbolo/classe/cor/ordem) ordenados por
+  `(ordem, codigo)`; `_perfil` só repassa. Formato externo do perfil não mudou.
+- **Rotas** (`bot.py`): `_somente_admin(req, acao)` centraliza o 403; `GET /api/admin/tags`
+  (catálogo + `usuarios` por tag), `PUT/DELETE /api/admin/tags/{codigo}`,
+  `GET /api/admin/tags/usuarios?busca=`, `POST /api/admin/tags` (conceder, agora valida
+  contra o catálogo e respeita `concedivel`), `DELETE /api/admin/tags/{tag}/{handle}`.
+  `GET /api/social/tags` devolve o catálogo da nuvem quando há token.
+- **UI**: novo `<details id="sis-tags">` na aba Sistema (aparece só para admin, controlado
+  por `carregarTagsAdmin()`; `ligarTagsAdmin()` roda uma vez, com guarda `tagsLigadas`).
+  Lista com pílula + `codigo · N pessoas` + descrição, lápis/lixeira (apagar em dois
+  toques), formulário com código travado na edição e busca de pessoas com pílulas
+  `aria-pressed` que concedem/retiram.
+- **CSS**: `.tg` nunca teve estilo no painel (`painel.css` não é carregado!) — as pílulas
+  saíam como texto solto. Agora `.tg` (e `.t-membro/.t-beta/.t-fundador/.t-verificado/
+  .t-staff/.t-custom/.t-outra`) estão no `css/vybe-redesign.css`, junto de `.tag-item`,
+  `.tags-form`, `.tag-toggle`. Tag criada usa `style="--tg-cor:…"` (ver `socTag` em
+  `js/social.js`).
+- **Testes**: `tests/test_tags_admin.py` (26, Supabase falso com RLS) e
+  `tests/test_tags_js.py` (8, bloco do `painel.js` no Node + HTML/CSS/rotas). Suíte:
+  **762 testes OK**. `tests/test_sistema_enxuto.py` passou a esperar `sis-tags` na ordem
+  dos grupos e a checar que ele começa oculto; `#tags-busca` usa `aria-label`.
+- `version.json` → 1.0.9 / 90 (pins em `test_design_40.py` e `test_redesign_213.py`).

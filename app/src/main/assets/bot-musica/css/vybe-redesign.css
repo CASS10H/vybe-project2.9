@@ -670,3 +670,110 @@ html[data-tema="claro"] .tabs button { color: #6b6b75; }
   .uo-card { padding: 22px 16px 18px; }
   #uo-titulo { font-size: 19px; }
 }
+
+/* ---------------- tags de perfil ----------------
+   O painel nunca carregou as regras de `.tg`: a tag saía como texto solto com ícone.
+   Aqui ela ganha pílula, e as tags criadas pelo admin usam a cor estável do código. */
+.tg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  line-height: 1.5;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.tg .ic { width: 11px; height: 11px; stroke-width: 2.4; flex: 0 0 auto; }
+.tg.t-membro { color: #9fd6ff; }
+.tg.t-beta { color: #f2c94c; }
+.tg.t-fundador { color: #ffb86b; }
+.tg.t-verificado { color: var(--ac); }
+.tg.t-staff { color: #c9a6ff; }
+.tg.t-custom { color: var(--tg-cor, var(--mu)); }
+.tg.t-outra { color: var(--mu); }
+@media (prefers-reduced-transparency: reduce) {
+  .tg { background: var(--s2); }
+}
+
+.tags-lista { display: grid; gap: 8px; margin-top: 12px; }
+.tag-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  background: var(--s1);
+}
+.tag-item-info { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.tag-item-info small { font-size: 11.5px; line-height: 1.35; }
+.tag-item-info small:last-child:not(:first-child) { color: var(--mu2); }
+#tags-card input[type="text"], #tags-card input[type="search"], #tags-card input[type="number"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+  background: var(--s1);
+  color: var(--tx);
+  font: inherit;
+  font-size: 14px;
+}
+#tags-card .ip input { padding-left: 38px; }
+#tags-card input:focus-visible { outline: 2px solid var(--ac); outline-offset: 1px; }
+.tag-item .ib { width: 40px; height: 40px; min-height: 40px; border-radius: 50%; }
+.tag-item .ib.perigo { color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
+
+.tags-form {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--ln);
+  border-radius: 14px;
+  background: var(--s2);
+  display: grid;
+  gap: 4px;
+}
+.tags-form[hidden] { display: none; }
+.tags-form h3 { margin: 0 0 6px; font-size: 14px; font-weight: 750; }
+.tags-form label { font-size: 11.5px; font-weight: 700; color: var(--mu); margin-top: 8px; }
+.tags-form input[type="number"] { width: 100%; }
+
+.tags-pessoas { display: grid; gap: 8px; margin-top: 12px; }
+.tag-pessoa {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  background: var(--s1);
+}
+.tag-pessoa-id { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tag-pessoa-id b { font-size: 13.5px; }
+.tag-pessoa-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ln);
+  background: var(--s2);
+  color: var(--mu);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .05em;
+}
+.tag-toggle .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+.tag-toggle.on {
+  color: var(--onac, #04150a);
+  background: var(--ac);
+  border-color: transparent;
+}
+.tag-toggle:active { transform: scale(.97); }

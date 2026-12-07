@@ -979,6 +979,42 @@
     <div id="conv-lista" class="conv-lista"></div>
   </div>
     </details>
+    <details class="sis-mais" id="sis-tags" style="display:none">
+      <summary><svg class="ic"><use href="#i-tag"/></svg><span><b>Tags de perfil</b><small>Criar, editar e conceder</small></span><svg class="ic chev"><use href="#i-chevron"/></svg></summary>
+  <div class="card" id="tags-card">
+    <div class="gp"><svg class="ic"><use href="#i-tag"/></svg><h2>Tags de perfil</h2></div>
+    <p class="gd">As tags aparecem no perfil e nas publicações. Crie as suas, mude o nome quando quiser e conceda a quem você escolher.</p>
+    <div id="tags-lista" class="tags-lista" aria-live="polite"></div>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+      <button class="p" id="tags-nova"><svg class="ic"><use href="#i-plus"/></svg>Nova tag</button>
+      <button id="tags-atualizar"><svg class="ic"><use href="#i-check"/></svg>Atualizar</button>
+    </div>
+    <div id="tags-form" class="tags-form" hidden>
+      <h3 id="tags-form-titulo">Nova tag</h3>
+      <label for="tag-codigo">Código (sem espaços)</label>
+      <div class="ip"><svg class="ic"><use href="#i-tag"/></svg><input id="tag-codigo" type="text" maxlength="20" autocomplete="off" placeholder="dj"></div>
+      <label for="tag-rotulo">Nome no perfil</label>
+      <div class="ip"><svg class="ic"><use href="#i-tag"/></svg><input id="tag-rotulo" type="text" maxlength="24" autocomplete="off" placeholder="DJ"></div>
+      <label for="tag-desc">Descrição (opcional)</label>
+      <div class="ip"><svg class="ic"><use href="#i-edit"/></svg><input id="tag-desc" type="text" maxlength="120" autocomplete="off" placeholder="Aparece na lista de tags"></div>
+      <label for="tag-ordem">Ordem</label>
+      <div class="ip"><svg class="ic"><use href="#i-list"/></svg><input id="tag-ordem" type="number" min="0" max="999" value="10"></div>
+      <label class="sw" style="margin-top:12px"><input id="tag-concedivel" type="checkbox" checked> Posso conceder esta tag a alguém</label>
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+        <button class="p" id="tag-salvar"><svg class="ic"><use href="#i-check"/></svg>Salvar</button>
+        <button id="tag-cancelar"><svg class="ic"><use href="#i-x"/></svg>Cancelar</button>
+      </div>
+    </div>
+    <p class="gd" id="tag-msg" role="status" aria-live="polite"></p>
+    <h3 style="margin-top:18px">Quem tem cada tag</h3>
+    <p class="gd">Busque pelo @ e toque nas tags para conceder ou retirar. A pessoa vê a mudança no próximo carregamento do perfil.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <div class="ip" style="flex:1;min-width:160px"><svg class="ic"><use href="#i-search"/></svg><input id="tags-busca" type="search" autocomplete="off" placeholder="@handle" aria-label="Buscar pessoa pelo @"></div>
+      <button id="tags-buscar"><svg class="ic"><use href="#i-search"/></svg>Buscar</button>
+    </div>
+    <div id="tags-pessoas" class="tags-pessoas"></div>
+  </div>
+    </details>
     <details class="sis-mais" id="sis-sobre">
       <summary><svg class="ic"><use href="#i-user"/></svg><span><b>Sobre o VYBE e direitos</b><small>Autoria, licenças e avisos legais</small></span><svg class="ic chev"><use href="#i-chevron"/></svg></summary>
       <div class="card" id="vybe-about">

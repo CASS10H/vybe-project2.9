@@ -2653,27 +2653,98 @@ async def api_social_tocar(req: Request):
     return {"ok": True, "msg": "Reprodução iniciada"}
 
 
-# ---------------- tags (só administração concede) ----------------
+# ---------------- tags (catálogo e concessão: só administração) ----------------
+def _somente_admin(req: Request, acao: str):
+    """Devolve a sessão quando é admin; caso contrário, a resposta de erro."""
+    s = auth(req)
+    if not s.supabase_token or not eh_admin(s.supabase_token):
+        return s, erro(f"Apenas o administrador {acao} tags.", 403)
+    return s, None
+
+
 @app.get("/api/social/tags")
 async def api_social_tags(req: Request):
     s = auth(req)
-    return {"conhecidas": {k: v["rotulo"] for k, v in social.TAGS_CONHECIDAS.items()},
-            "sou_admin": bool(s.supabase_token and eh_admin(s.supabase_token))}
+    if not s.supabase_token:
+        return {"conhecidas": {k: v["rotulo"] for k, v in social.TAGS_CONHECIDAS.items()},
+                "sou_admin": False}
+    catalogo = await social.catalogo_tags(s.supabase_token)
+    return {"conhecidas": {k: v["rotulo"] for k, v in catalogo.items()},
+            "sou_admin": eh_admin(s.supabase_token)}
+
+
+@app.get("/api/admin/tags")
+async def api_admin_tags_listar(req: Request):
+    s, falha = _somente_admin(req, "gerencia")
+    if falha:
+        return falha
+
+    async def acao(_s):
+        catalogo = await social.catalogo_tags(s.supabase_token, forcar=True)
+        uso = await social.uso_das_tags(s.supabase_token)
+        lista = [{**tag, "usuarios": uso.get(tag["codigo"], 0)} for tag in catalogo.values()]
+        lista.sort(key=lambda tag: (tag["ordem"], tag["codigo"]))
+        return {"ok": True, "catalogo": lista}
+
+    return await _social(req, acao)
+
+
+@app.put("/api/admin/tags/{codigo}")
+async def api_admin_tag_salvar(codigo: str, req: Request):
+    s, falha = _somente_admin(req, "edita")
+    if falha:
+        return falha
+    d = await req.json() or {}
+
+    async def acao(_s):
+        tag = await social.salvar_tag(s.supabase_token, d, codigo)
+        return {"ok": True, "tag": tag}
+
+    return await _social(req, acao)
+
+
+@app.delete("/api/admin/tags/{codigo}")
+async def api_admin_tag_apagar(codigo: str, req: Request):
+    s, falha = _somente_admin(req, "apaga")
+    if falha:
+        return falha
+
+    async def acao(_s):
+        return await social.apagar_tag(s.supabase_token, codigo)
+
+    return await _social(req, acao)
+
+
+@app.get("/api/admin/tags/usuarios")
+async def api_admin_tags_usuarios(req: Request, busca: str = ""):
+    s, falha = _somente_admin(req, "consulta")
+    if falha:
+        return falha
+
+    async def acao(_s):
+        pessoas = await social.usuarios_com_tags(s.supabase_token, busca)
+        return {"ok": True, "pessoas": pessoas}
+
+    return await _social(req, acao)
 
 
 @app.post("/api/admin/tags")
 async def api_admin_tag_conceder(req: Request):
-    s = auth(req)
-    if not s.supabase_token or not eh_admin(s.supabase_token):
-        return erro("Apenas o administrador concede tags.", 403)
+    s, falha = _somente_admin(req, "concede")
+    if falha:
+        return falha
     d = await req.json() or {}
     handle = social.normalizar_handle(d.get("handle"))
     tag = str(d.get("tag") or "").strip().lower()
     motivo = str(d.get("motivo") or "")[:200]
 
     async def acao(_s):
-        if tag not in social.TAGS_CONHECIDAS:
+        catalogo = await social.catalogo_tags(s.supabase_token)
+        alvo_tag = catalogo.get(tag)
+        if not alvo_tag:
             raise social.SocialError("Tag desconhecida.", 400)
+        if not alvo_tag.get("concedivel", True):
+            raise social.SocialError("Essa tag não pode ser concedida.", 400)
         alvo = await social._lista(s.supabase_token, "profiles", select="id,handle", handle=f"eq.{handle}", limit=1)
         if not alvo:
             raise social.SocialError("Perfil não encontrado.", 404)
