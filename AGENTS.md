@@ -1237,3 +1237,5 @@ Agora o catálogo `public.member_tags` é editável pelo app. Doc:
 - O botão do e-mail continua caindo em `http://localhost:3000` (Site URL do projeto):
   o conserto definitivo segue sendo no painel da Supabase — Site URL real, Redirect URLs
   e `{{ .Token }}` no template "Reset Password". O app aceita link, `token_hash` e código.
+- **Publicação 1.0.10**: release id `471787598`, commit `3de3e1f`, tag `v1.0.10`,
+  APK 48.412.202 B, sha256 `a9dfd88b…7af78b1c`, `minima: 89` mantido.
