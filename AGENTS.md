@@ -1120,3 +1120,17 @@ que o player e a Home foram validados nesta versão (medidas de `getBoundingClie
   sha256 `1d88075b…5f278c`, `versionCode 88`), cópia em `/workspace/public/APKs/VYBE-1.0.7.apk`
   (+ `.sha256`). Os pins de versão em `tests/test_design_40.py` e `tests/test_redesign_213.py`
   acompanham o `version.json`.
+
+### Publicação da 1.0.7 (07/12/2026)
+- Release `v1.0.7` em `CASS10H/Vybe-project` com `VYBE-1.0.7.apk`, `.sha256` e `versoes.json`
+  (`ferramentas/publicar.py --repo CASS10H/Vybe-project --versao 1.0.7 --code 88 --enviar`,
+  PAT de `~/.vybe-gh-token`). Conferido: `releases/latest/download/versoes.json` devolve
+  `atual: 1.0.7` e o APK responde 200 com 48.361.944 B.
+- Código na `main` do repositório de código (commit `ac09994`) e tag `v1.0.7` também lá.
+- A versão chegou a ser numerada 1.1.0 no meio do caminho; o usuário pediu **1.0.7**, então
+  nome de teste, comentário do CSS e pins voltaram para 1.0.7 (code 88 continua).
+- `/workspace/public/index.html` foi reescrito para a 1.0.7 (link da release + espelho +
+  sha256 + notas). Atenção: o servidor da porta 12001 que responde hoje é de um container
+  antigo (serve um `VYBE-1.0.6.apk` próprio e não vê `/workspace/public`), então a página
+  pública continua na 1.0.6 até alguém liberar a porta e subir
+  `cd /workspace/public && python3 -m http.server 12001 --bind 0.0.0.0`.
