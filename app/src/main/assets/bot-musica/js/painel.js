@@ -595,7 +595,17 @@ $('#rec_redefinir').addEventListener('click', confirmarNovaSenha);
 $('#rec_link').addEventListener('keydown', e => { if (e.key === 'Enter') $('#rec_senha').focus(); });
 $('#rec_senha2').addEventListener('keydown', e => { if (e.key === 'Enter') confirmarNovaSenha(); });
 
+let proximaEnviada = '';
 function sincronizarAudio(s) {
+  // A próxima faixa vai para o player nativo pré-carregar (pular deixa de esperar o stream).
+  // Só reenvia quando muda: é uma chamada por refresh, mas sem tráfego inútil.
+  if (PLAYER_NATIVO && window.VybePlayer.proxima) {
+    const prox = s.proximo ? JSON.stringify(s.proximo) : 'null';
+    if (prox !== proximaEnviada) {
+      proximaEnviada = prox;
+      try { window.VybePlayer.proxima(prox); } catch (e) { console.warn('[VYBE] próxima:', e); }
+    }
+  }
   if (s.atual && s.tocando) {
     if (seqAtual !== s.seq) {
       seqAtual = s.seq;

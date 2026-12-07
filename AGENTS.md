@@ -933,6 +933,59 @@
 - Canal antigo `CASS10H/bot-musica-android` não recebe a 1.0.4: a ponte da 1.0.3 já migra
   quem estava em 1.0/1.0.1/1.0.2 para o canal novo.
 
+## 1.0.6 — próxima faixa pré-carregada (07/12/2026)
+
+Pedido: "não tem como deixar a próxima música pré-carregada para não ter delay na hora de
+pular?". São duas camadas independentes; a soma é o pulo sem espera.
+
+### Camada A — servidor aquece a próxima
+- `Sessao.aquecer_proxima()`: no início de cada faixa (`loop_player`), resolve a URL da
+  faixa que está em `fila[0]` em segundo plano (`bg(garantir_arquivo(vid))`), então o
+  `/audio/` dela não roda yt-dlp quando chegar a vez. Pula quando: modo offline, sem
+  streaming, fila vazia, faixa já resolvida (`mime_resolvido`), faixa baixada
+  (`arquivo_baixado_app`) ou já em aquecimento (`_AQUECENDO`, set global).
+- `Sessao.proximo_resumo(baixados)`: `{id, titulo, artista, duracao, mime, baixada}`,
+  publicado como `proximo` no `/api/estado`. `vids_baixados()` passou a ser calculado uma
+  vez por `estado()` e repassado para `disponibilidade(baixados)`.
+- `enfileirar()` já aquecia na entrada da fila (1.0.5); o aquecimento no início da faixa
+  cobre o autoplay (fila vazia → faixa resolvida na hora).
+
+### Camada B — player pré-carrega na timeline
+- `FaixaProxima` (`Player.kt`) + `PlayerHub.proxima` / `PlayerHub.idPreCarregado`.
+  A ponte JS ganhou `VybePlayer.proxima(json)`; `painel.js` manda `S.proximo` a cada
+  `sincronizarAudio()` (só quando muda). `Backend.sincronizarAgora()` também atualiza
+  `PlayerHub.proxima` a partir do estado (caso da tela apagada).
+- `Tocador.anexarProxima()`: `addMediaItem` da próxima (índice 1) quando a atual passa de
+  60% (`PlaybackService.preCarregar`), limpando o que já tocou e a próxima antiga no mesmo
+  bloco. Não pré-carrega faixa baixada (local já começa na hora) nem sem `mime` conhecido
+  (o tipo escolhe o MediaSource).
+- `Tocador.tocar()` ganhou dois atalhos: (a) `id == idPreCarregado` → `seekToNextMediaItem()`
+  sem abrir stream (pulo instantâneo); (b) `id == idCarregado && seqCarregado < 0` →
+  o ExoPlayer já avançou sozinho, só registra o `seq` novo (sem recarregar, senão o buffer
+  pronto ia embora).
+- `PlaybackService.onMediaItemTransition` (reason `AUTO`): o player andou sozinho para a
+  pré-carregada → `idCarregado`/`seqCarregado = -1` e `Backend.terminou(anterior)`, senão o
+  servidor só descobriria o fim pelo prazo de `_aguardar_fim`. Com playlist, `STATE_ENDED`
+  não dispara.
+- `VybePlayer.seekToNext/Previous*`: respeitam `comandoDoPainel` (sem isso, um pulo pedido
+  pelo servidor voltava para o painel e pedia outro pulo).
+- `Tocador.carregar()` usa `setMediaItems(listOf(item))` e zera `idPreCarregado`.
+
+### Custo e limites
+- ~1 `resolver()` extra por faixa (camada A) e um stream a mais só nos últimos 40% da faixa
+  (camada B). Faixa baixada fica fora das duas.
+- Se a fila mudar no meio (adicionar no topo, aleatório), o item pré-carregado é trocado no
+  próximo `anexarProxima`; se o servidor apontar outra faixa, o caminho normal recarrega.
+
+### Verificação
+- Suíte: **678 testes OK**; novos em `tests/test_precarga_102.py` (aquecimento, `proximo`
+  no estado, contratos do Kotlin/painel). `test_design_40`/`test_redesign_213` → 1.0.6/87.
+- `version.json` → 1.0.6 / 87. APK: 48.348.074 B, sha256
+  `3c521407f7d4bf1b19ce182f86e37e1cac82502c5565846dfb10e96fe3b9d239`, cópia em
+  `/workspace/public/APKs/VYBE-1.0.6.apk` + `.sha256`.
+- Teste em aparelho pendente: o ganho real (pulo e troca no fim) só se confirma com o app
+  rodando; a suíte cobre contratos, não o ExoPlayer.
+
 ## 1.0.5 — atraso ao tocar, fila travada e tela de carregamento (07/12/2026)
 
 Sintoma relatado: a música demorava a começar e, quando o player era interrompido

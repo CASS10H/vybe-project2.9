@@ -108,8 +108,10 @@ class MimeNoEstadoTests(unittest.TestCase):
                             shuffle=False, playlist_repeat_id=None, offline_mode=False,
                             velocidade=1.0, posicao=lambda: 0.0, pos_seq=0,
                             soneca_ate=0.0, soneca_fim=False, nao_tocadas=[],
-                            disponibilidade=lambda: {"disponivel_offline": False,
-                                                     "fila_offline": 0, "fila_baixada": []})
+                            disponibilidade=lambda baixados=None: {"disponivel_offline": False,
+                                                                   "fila_offline": 0,
+                                                                   "fila_baixada": []})
+        s.proximo_resumo = lambda baixados=None: bot.Sessao.proximo_resumo(s, baixados)
         with patch.object(bot, "mime_resolvido", lambda vid: "audio/mp4"):
             estado = bot.Sessao.estado(s)
         self.assertEqual(estado["atual"]["mime"], "audio/mp4")

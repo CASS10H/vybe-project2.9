@@ -713,6 +713,8 @@ async def buscar_auto(q, n=1):
 
 # ---- modo streaming: nada é salvo em disco ----
 _urls: dict = {}
+# Faixas com aquecimento em andamento: evita duas resoluções do yt-dlp para a mesma música.
+_AQUECENDO: set = set()
 
 
 MIMES_STREAM = {"m4a": "audio/mp4", "mp4": "audio/mp4", "webm": "audio/webm",
@@ -1041,7 +1043,9 @@ class Sessao:
             mime = mime_resolvido(str(atual.get("id") or ""))
             if mime:
                 atual["mime"] = mime
-        return {"atual": atual, "tocando": self.tocando, "pausado": self.pausado,
+        baixados = vids_baixados()
+        return {"atual": atual, "proximo": self.proximo_resumo(baixados),
+                "tocando": self.tocando, "pausado": self.pausado,
                 "volume": self.volume, "autoplay": self.autoplay, "conectado": self.conectado,
                 "fila": self.fila, "log": list(self.log)[:25], "imp": self.imp,
                 "seq": self.seq, "tiktok": self.tiktok, "repeat_track": self.repeat_track,
@@ -1050,13 +1054,26 @@ class Sessao:
                 "velocidade": self.velocidade, "pos": round(self.posicao(), 1),
                 "pos_seq": self.pos_seq,
                 "soneca": {"ate": round(self.soneca_ate, 1), "fim": self.soneca_fim},
-                **self.disponibilidade(),
+                **self.disponibilidade(baixados),
                 "nao_tocadas": [{"id": x["item"].get("id"), "titulo": x["item"].get("titulo", ""),
                                  "motivo": x["motivo"]} for x in self.nao_tocadas]}
 
-    def disponibilidade(self):
+    def proximo_resumo(self, baixados=None):
+        """Faixa que entra depois da atual, com tipo e cache: o player pré-carrega com isso."""
+        if not self.fila:
+            return None
+        item = self.fila[0]
+        vid = str(item.get("id") or "")
+        if not vid:
+            return None
+        baixados = vids_baixados() if baixados is None else baixados
+        return {"id": vid, "titulo": item.get("titulo", ""), "artista": item.get("artista", ""),
+                "duracao": int(item.get("duracao") or 0), "mime": mime_resolvido(vid),
+                "baixada": vid in baixados}
+
+    def disponibilidade(self, baixados=None):
         """Quais faixas da fila tocam sem internet (usa o cache de downloads)."""
-        baixados = vids_baixados()
+        baixados = vids_baixados() if baixados is None else baixados
         fila = [{"id": x.get("id"), "baixada": x.get("id") in baixados} for x in self.fila[:200]]
         return {"disponivel_offline": bool(self.atual and self.atual.get("id") in baixados),
                 "fila_offline": sum(1 for x in fila if x["baixada"]),
@@ -1360,6 +1377,31 @@ class Sessao:
             if time.time() - inicio > prazo:
                 return False
 
+    def aquecer_proxima(self):
+        """Resolve a URL da próxima faixa antes da vez: pular não espera o yt-dlp.
+
+        O /audio/ só resolve quando alguém pede o stream. Aquecer a próxima faixa move
+        esse custo (1–3 s de yt-dlp) para o meio da música atual, em segundo plano.
+        """
+        if self.offline_mode or not STREAMING or not self.fila:
+            return
+        vid = str(self.fila[0].get("id") or "")
+        if not vid or mime_resolvido(vid) or arquivo_baixado_app(vid):
+            return
+        if vid in _AQUECENDO:
+            return
+        _AQUECENDO.add(vid)
+
+        async def _aquecer():
+            try:
+                await garantir_arquivo(vid)
+            except Exception as exc:
+                print(f"(aquecer {vid}) {str(exc)[:200]}")
+            finally:
+                _AQUECENDO.discard(vid)
+
+        bg(_aquecer())
+
     async def loop_player(self):
         ultimo = None
         while True:
@@ -1402,6 +1444,7 @@ class Sessao:
                 self._retomar_pos, self._retomar_id = 0.0, ""
                 self.tocando = True
                 self.salvar_player(forcar=True)
+                self.aquecer_proxima()
                 seq = self.seq
                 concluiu = await self._aguardar_fim(item, seq)
                 self.tocando = False

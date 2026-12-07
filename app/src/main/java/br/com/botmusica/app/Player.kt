@@ -16,6 +16,35 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+/**
+ * Faixa que entra depois da atual. Vai junto com o /api/estado para o ExoPlayer deixar a
+ * próxima pronta enquanto a atual toca — pular deixa de esperar a resolução do stream.
+ */
+data class FaixaProxima(
+    val id: String,
+    val titulo: String,
+    val artista: String,
+    val duracao: Double,
+    val mime: String,
+    val baixada: Boolean = false,
+) {
+    companion object {
+        fun de(o: JSONObject?): FaixaProxima? {
+            if (o == null) return null
+            val id = o.optString("id").orEmpty()
+            if (id.isBlank()) return null
+            return FaixaProxima(
+                id = id,
+                titulo = o.optString("titulo"),
+                artista = o.optString("artista"),
+                duracao = o.optDouble("duracao", 0.0),
+                mime = o.optString("mime"),
+                baixada = o.optBoolean("baixada"),
+            )
+        }
+    }
+}
+
 /** Estado compartilhado entre o serviço de reprodução, a ponte JS e a Activity. */
 object PlayerHub {
     private val main = Handler(Looper.getMainLooper())
@@ -35,6 +64,12 @@ object PlayerHub {
      */
     @Volatile var idCarregado = ""
     @Volatile var seqCarregado = -1
+
+    /** Faixa seguinte segundo o servidor: o player a deixa pronta antes da vez. */
+    @Volatile var proxima: FaixaProxima? = null
+
+    /** Id da faixa já anexada ao ExoPlayer como "a próxima" (vazio quando não há). */
+    @Volatile var idPreCarregado = ""
 
     /** Cookie de sessão do WebView, copiado na thread principal para uso nas threads de I/O. */
     @Volatile var cookie: String? = null
@@ -133,19 +168,25 @@ class VybePlayer(
         }
     }
 
+    // `comandoDoPainel` marca as ordens que já vieram do servidor: devolvê-las ao painel
+    // faria o pulo pedir outro pulo (o servidor avançaria a fila duas vezes).
     override fun seekToNext() {
+        if (PlayerHub.comandoDoPainel) return super.seekToNext()
         if (!aoComandar("proximo")) aoSoltarFila("proximo")
     }
 
     override fun seekToNextMediaItem() {
+        if (PlayerHub.comandoDoPainel) return super.seekToNextMediaItem()
         if (!aoComandar("proximo")) aoSoltarFila("proximo")
     }
 
     override fun seekToPrevious() {
+        if (PlayerHub.comandoDoPainel) return super.seekToPrevious()
         if (!aoComandar("anterior")) aoSoltarFila("anterior")
     }
 
     override fun seekToPreviousMediaItem() {
+        if (PlayerHub.comandoDoPainel) return super.seekToPreviousMediaItem()
         if (!aoComandar("anterior")) aoSoltarFila("anterior")
     }
 
@@ -182,6 +223,14 @@ class VybeBridge(private val contexto: Context) {
     /** "seq" que já está no player nativo, para o painel não recarregar a mesma faixa. */
     @JavascriptInterface
     fun seqCarregado(): Int = PlayerHub.seqCarregado
+
+    /** Faixa seguinte (JSON do /api/estado): o ExoPlayer a prepara antes da vez. */
+    @JavascriptInterface
+    fun proxima(json: String) {
+        PlayerHub.proxima = runCatching {
+            FaixaProxima.de(if (json.isBlank() || json == "null") null else JSONObject(json))
+        }.getOrNull()
+    }
 
     @JavascriptInterface
     fun retomar() = PlayerHub.doPainel { p ->
@@ -272,6 +321,27 @@ object Tocador {
         val id = faixa.trim()
         if (!Regex(ID_VALIDO).matches(id)) return
         if (id == PlayerHub.idCarregado && seq == PlayerHub.seqCarregado) return
+        // O ExoPlayer já avançou sozinho para a faixa pré-carregada e o servidor confirmou:
+        // só registra o "seq", sem recarregar (recarregar jogaria fora o buffer pronto).
+        if (id == PlayerHub.idCarregado && PlayerHub.seqCarregado < 0) {
+            liberar()
+            PlayerHub.seqCarregado = seq
+            PlayerHub.doPainel { it.play() }
+            return
+        }
+        // Pulo para a faixa que já estava preparada: troca de item sem abrir o stream de novo.
+        if (id == PlayerHub.idPreCarregado && id != PlayerHub.idCarregado) {
+            liberar()
+            PlayerHub.idCarregado = id
+            PlayerHub.seqCarregado = seq
+            PlayerHub.idPreCarregado = ""
+            PlayerHub.doPainel { p ->
+                runCatching { p.seekToNextMediaItem() }
+                p.setPlaybackSpeed(PlayerHub.velocidade)
+                p.play()
+            }
+            return
+        }
         if (!reservar("$seq:$id")) return
         val conhecido = mime.ifBlank { mimes[id] ?: "" }
         if (conhecido.isNotBlank()) {
@@ -296,35 +366,73 @@ object Tocador {
                 .postDelayed({ carregar(id, titulo, artista, duracao, mime, seq, tentativas - 1) }, 200)
             return
         }
-        val item = MediaItem.Builder()
-            .setMediaId(id)
-            .setUri("$BASE/audio/$id")
-            .apply { mime?.let { setMimeType(it) } }
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(titulo.ifBlank { "VYBE" })
-                    .setArtist(artista.ifBlank { "Artista desconhecido" })
-                    .setAlbumTitle("VYBE")
-                    .setAlbumArtist("VYBE")
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                    .setIsBrowsable(false)
-                    .setIsPlayable(true)
-                    .setArtworkUri(Uri.parse("https://i.ytimg.com/vi/$id/hqdefault.jpg"))
-                    .apply {
-                        val ms = (duracao * 1000).toLong()
-                        if (ms > 0) setDurationMs(ms)
-                    }
-                    .build()
-            )
-            .build()
+        val item = montarItem(id, titulo, artista, duracao, mime)
         PlayerHub.idCarregado = id
         PlayerHub.seqCarregado = seq
+        PlayerHub.idPreCarregado = ""
         liberar()
         PlayerHub.doPainel {
-            it.setMediaItem(item)
+            it.setMediaItems(listOf(item))
             it.setPlaybackSpeed(PlayerHub.velocidade)
             it.prepare()
             it.play()
+        }
+    }
+
+    private fun montarItem(
+        id: String, titulo: String, artista: String, duracao: Double, mime: String?,
+    ): MediaItem = MediaItem.Builder()
+        .setMediaId(id)
+        .setUri("$BASE/audio/$id")
+        .apply { mime?.takeIf { it.isNotBlank() }?.let { setMimeType(it) } }
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(titulo.ifBlank { "VYBE" })
+                .setArtist(artista.ifBlank { "Artista desconhecido" })
+                .setAlbumTitle("VYBE")
+                .setAlbumArtist("VYBE")
+                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+                .setArtworkUri(Uri.parse("https://i.ytimg.com/vi/$id/hqdefault.jpg"))
+                .apply {
+                    val ms = (duracao * 1000).toLong()
+                    if (ms > 0) setDurationMs(ms)
+                }
+                .build()
+        )
+        .build()
+
+    /**
+     * Anexa a faixa seguinte à timeline do ExoPlayer (índice 1). O ExoPlayer prepara e
+     * pré-carrega a próxima enquanto a atual toca, então pular não espera o stream abrir.
+     * Só entra com tipo conhecido e faixa que precisa da rede: download local já começa na hora.
+     */
+    fun anexarProxima() {
+        val alvo = PlayerHub.proxima
+        if (alvo == null || alvo.baixada || alvo.mime.isBlank()) {
+            if (PlayerHub.idPreCarregado.isNotEmpty()) removerProxima()
+            return
+        }
+        if (alvo.id == PlayerHub.idPreCarregado) return
+        val item = montarItem(alvo.id, alvo.titulo, alvo.artista, alvo.duracao, alvo.mime)
+        PlayerHub.idPreCarregado = alvo.id
+        PlayerHub.doPainel { p ->
+            runCatching {
+                while (p.currentMediaItemIndex > 0) p.removeMediaItem(0)   // o que já tocou sai
+                if (p.mediaItemCount > 1) p.removeMediaItem(1)      // troca a próxima antiga
+                p.addMediaItem(item)
+            }
+        }
+    }
+
+    private fun removerProxima() {
+        PlayerHub.idPreCarregado = ""
+        // Só o índice 1 é a pré-carregada; com o player já no índice 1 ele é a faixa atual.
+        PlayerHub.doPainel { p ->
+            runCatching {
+                if (p.currentMediaItemIndex == 0 && p.mediaItemCount > 1) p.removeMediaItem(1)
+            }
         }
     }
 
@@ -464,6 +572,7 @@ object Backend {
         sincronizando = true
         try {
             val estado = estadoCompleto() ?: return false
+            PlayerHub.proxima = FaixaProxima.de(estado.optJSONObject("proximo"))
             if (!estado.optBoolean("tocando")) return false
             val atual = estado.optJSONObject("atual") ?: return false
             val id = atual.optString("id")

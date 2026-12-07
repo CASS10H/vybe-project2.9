@@ -9,6 +9,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
@@ -60,6 +61,7 @@ class PlaybackService : MediaSessionService() {
             acompanharFim(player)
             acompanharFaixa()
             vigiarTravamento(player)
+            preCarregar(player)
             pulsar(player)
             main.postDelayed(this, 500)
         }
@@ -143,6 +145,21 @@ class PlaybackService : MediaSessionService() {
                     if (state == Player.STATE_READY) erros = 0
                     avisar(envelope)
                 }
+            }
+
+            /**
+             * O ExoPlayer andou sozinho para a faixa pré-carregada: o som já está saindo.
+             * O servidor ainda não sabe, então avisamos "terminou" e deixamos o "seq" em -1
+             * até ele confirmar (a confirmação só registra o número, sem recarregar).
+             */
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+                val anterior = PlayerHub.seqCarregado
+                if (mediaItem == null || anterior < 0) return
+                PlayerHub.idCarregado = mediaItem.mediaId
+                PlayerHub.seqCarregado = -1
+                PlayerHub.idPreCarregado = ""
+                Backend.terminou(anterior)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -313,6 +330,20 @@ class PlaybackService : MediaSessionService() {
         } else {
             posMudouEm = 0L
         }
+    }
+
+    /**
+     * Anexa a próxima faixa à timeline quando a atual já passou de 60%. Antes disso, pular
+     * várias músicas seguidas abriria streams que ninguém ouve; depois disso, o ExoPlayer
+     * tem tempo de sobra para deixar a próxima pronta antes do fim.
+     */
+    private fun preCarregar(player: Player?) {
+        if (player == null || !player.playWhenReady) return
+        if (player.playbackState != Player.STATE_READY) return
+        val dur = player.duration
+        if (dur <= 0 || dur == C.TIME_UNSET) return
+        if (player.currentPosition * 10 < dur * 6) return
+        Tocador.anexarProxima()
     }
 
     /** Posição para o servidor a cada 5 s: sem isso ele não sabe se a fila está andando. */
