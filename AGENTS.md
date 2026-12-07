@@ -1112,7 +1112,7 @@ que o player e a Home foram validados nesta versão (medidas de `getBoundingClie
 
 ### Verificação
 - Suíte: **699 testes OK** (`cd app/src/main/python && python3 -m unittest discover -s tests -p "test_*.py"`).
-  Novo: `tests/test_redesign_110.py` (ordem do CSS, markup do player/cabeçalho, ligação dos
+  Novo: `tests/test_redesign_107.py` (ordem do CSS, markup do player/cabeçalho, ligação dos
   botões com `/api/modos`, `repor_fila` e o endpoint com `Sessao` de verdade).
 - `version.json` → 1.0.7 / 88. Build:
   `VYBE_BUILD_PYTHON=/workspace/.venv/bin/python ./gradlew assembleRelease --no-daemon`
@@ -1134,3 +1134,39 @@ que o player e a Home foram validados nesta versão (medidas de `getBoundingClie
   antigo (serve um `VYBE-1.0.6.apk` próprio e não vê `/workspace/public`), então a página
   pública continua na 1.0.6 até alguém liberar a porta e subir
   `cd /workspace/public && python3 -m http.server 12001 --bind 0.0.0.0`.
+
+## Atualização obrigatória (1.0.8, code 89)
+Implementa o plano de `.agents_tmp/PLAN.md`: o manifesto pode exigir um `code` mínimo e
+o app bloqueia até a versão instalada atender. Docs: `docs/VYBE-ATUALIZACAO-OBRIGATORIA.md`
+(regras e publicação) e `docs/VYBE-ATUALIZACAO-TESTES.md` (matriz de testes).
+
+- **Manifesto** (`versoes.json`): campos de topo `minima` (int > 0, menor `code` aceito) e
+  `mensagem` (texto puro ≤ 300 caracteres). Manifesto antigo continua válido (`minima=0`).
+  `ferramentas/publicar.py` ganhou `--minima-code` e `--mensagem-obrigatoria`; sem as flags
+  ele **mantém** o que já estava no manifesto anterior (`--minima-code 0` desliga o bloqueio).
+  O script recusa `minima` maior que o `code` publicado.
+- **Servidor** (`atualizacoes.py`): `_limpar_minima()`/`_limpar_mensagem()` sanitizam;
+  `estado()` devolve `obrigatoria`, `minima` e `mensagem` além do contrato antigo.
+  `obrigatoria = minima > 0 and atual.code < minima and nova and nova.code >= minima`.
+  Manifesto fora do ar → `ok: false, obrigatoria: false` (nunca trava offline).
+- **UI**: `#update-obrigatoria` fora do `#app` (cobre login e app), `role="alertdialog"`,
+  sem botão de fechar; `Esc` e o voltar não fecham. `#app`/`#login` recebem `inert` +
+  `aria-hidden`, foco preso e devolvido. Mensagem sempre por `textContent`. CSS no
+  `css/vybe-redesign.css` (seção "atualização obrigatória"); `painel.css` não é carregado.
+- **JS** (`js/painel.js`): `mostrarAtualizacaoObrigatoria`, `esconderAtualizacaoObrigatoria`,
+  `verificarAtualizacaoObrigatoria` (flag `uoVerificando`), `uoBaixar`/`uoAcompanhar`/
+  `uoInstalar`/`uoAbrirLink`/`uoCancelar`/`uoErro`. Verificação no boot (fim de `iniciar()`),
+  em `visibilitychange` (máx. a cada 10 min) e a cada 6 h. Android instala pela ponte
+  (`window.VybeApp.instalar`); PC mostra "Abrir link do APK".
+- **Testes**: `tests/test_atualizacoes.py` (+12 casos de `ObrigatoriaTests`),
+  `tests/test_publicar_manifesto.py` (novo, 7), `tests/test_atualizacao_obrigatoria_js.py`
+  (novo, roda o bloco do `painel.js` no Node com DOM falso + checagens de HTML/CSS).
+  Suíte: **728 testes OK**.
+- `version.json` → 1.0.8 / 89. Build:
+  `VYBE_BUILD_PYTHON=/workspace/.venv/bin/python ./gradlew assembleRelease --no-daemon`
+  → 48.378.324 B, sha256 `1acfcf92…ced8500b`, cópia em `/workspace/public/APKs/VYBE-1.0.8.apk`
+  (+ `.sha256`). Pins de versão em `tests/test_design_40.py` e `tests/test_redesign_213.py`
+  acompanham o `version.json`.
+- **Publicação**: a release 1.0.8 sai **sem** bloquear ninguém (`minima` ausente/0). Para
+  forçar, rodar de novo o `publicar.py` com `--minima-code 89 --mensagem-obrigatoria "..."`;
+  isso regrava e reenvia o `versoes.json` do canal.

@@ -58,7 +58,8 @@ def arquivos_da_release(pasta: Path, versao: str, manifesto: Path, com_pc: bool)
     return [arquivo for arquivo in arquivos if arquivo.exists()]
 
 
-def montar_manifesto(pasta: Path, versao_atual: str, codes: dict, notas: dict) -> dict:
+def montar_manifesto(pasta: Path, versao_atual: str, codes: dict, notas: dict,
+                     minima: int = 0, mensagem: str = "") -> dict:
     versoes = []
     for apk in sorted(pasta.glob("VYBE-*.apk")):
         casado = NOME_APK.fullmatch(apk.name)
@@ -76,7 +77,8 @@ def montar_manifesto(pasta: Path, versao_atual: str, codes: dict, notas: dict) -
     versoes.sort(key=lambda item: item["code"])
     if not versoes or versoes[-1]["versao"] != versao_atual:
         raise SystemExit(f"O APK {versao_atual} não está em {pasta}.")
-    return {"atual": versao_atual, "versoes": versoes}
+    return {"atual": versao_atual, "minima": int(minima or 0),
+            "mensagem": str(mensagem or ""), "versoes": versoes}
 
 
 def _cliente(token: str) -> httpx.Client:
@@ -129,6 +131,12 @@ def main() -> int:
                         help="dono/repositório das releases (padrão: o do canal)")
     parser.add_argument("--notas", action="append", default=[])
     parser.add_argument("--codes", default="", help="extras no formato 1.7.3=36,1.7.5=38")
+    parser.add_argument("--minima-code", type=int, default=None,
+                        help="menor versionCode aceito; abaixo disso o app bloqueia "
+                             "(padrão: mantém o valor do manifesto anterior)")
+    parser.add_argument("--mensagem-obrigatoria", default=None,
+                        help="texto puro mostrado na tela de atualização obrigatória "
+                             "(padrão: mantém o valor do manifesto anterior)")
     parser.add_argument("--enviar", action="store_true")
     parser.add_argument("--com-pc", action="store_true",
                         help="anexa também os builds de PC (pausados desde a 1.8.5)")
@@ -154,10 +162,16 @@ def main() -> int:
     notas = {item["versao"]: item.get("notas", []) for item in antigo.get("versoes", [])}
     notas[args.versao] = args.notas
 
-    dados = montar_manifesto(pasta, args.versao, codes, notas)
+    minima = antigo.get("minima", 0) if args.minima_code is None else args.minima_code
+    mensagem = antigo.get("mensagem", "") if args.mensagem_obrigatoria is None else args.mensagem_obrigatoria
+    if minima and args.code and minima > args.code:
+        raise SystemExit(f"minima ({minima}) não pode ser maior que o code publicado ({args.code}).")
+
+    dados = montar_manifesto(pasta, args.versao, codes, notas,
+                             minima=minima, mensagem=mensagem)
     manifesto.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"manifesto: {manifesto} (atual {dados['atual']}, "
-          f"{len(dados['versoes'])} versões)")
+          f"{len(dados['versoes'])} versões, minima {dados['minima']})")
 
     anexos = arquivos_da_release(pasta, args.versao, manifesto, args.com_pc)
     print("anexos: " + ", ".join(arquivo.name for arquivo in anexos))

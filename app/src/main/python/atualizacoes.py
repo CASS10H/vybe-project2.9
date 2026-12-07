@@ -20,7 +20,9 @@ import httpx
 
 VERSAO_RE = re.compile(r"^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+CONTROLE_RE = re.compile(r"[\x00-\x1f\x7f]+")
 MAX_APK = 400 * 1024 * 1024
+MAX_MENSAGEM = 300
 CACHE_SEGUNDOS = 600
 # Assets de release saem de github.com e são servidos por
 # release-assets.githubusercontent.com (os dois nomes antigos seguem aceitos).
@@ -106,6 +108,21 @@ def _limpar_versao(item):
             "sha256": sha, "notas": notas, "data": str(item.get("data") or "")[:20]}
 
 
+def _limpar_minima(valor) -> int:
+    """Menor `code` aceito; zero (ou lixo) significa "sem versão mínima"."""
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        return 0
+    return numero if 0 < numero <= 10_000_000 else 0
+
+
+def _limpar_mensagem(valor) -> str:
+    """Texto puro, uma linha só: quem exibe usa textContent, nunca HTML."""
+    texto = CONTROLE_RE.sub(" ", str(valor or ""))
+    return " ".join(texto.split())[:MAX_MENSAGEM]
+
+
 def manifesto(forcar=False) -> dict:
     agora = time.time()
     if not forcar and _cache["dados"] and agora - _cache["quando"] < CACHE_SEGUNDOS:
@@ -122,7 +139,9 @@ def manifesto(forcar=False) -> dict:
     if not versoes:
         raise AtualizacaoError("O servidor de atualizações não informou nenhuma versão válida.")
     versoes.sort(key=lambda v: (v["code"], v["versao"]), reverse=True)
-    resultado = {"versoes": versoes, "consultado": int(agora)}
+    resultado = {"versoes": versoes, "consultado": int(agora),
+                 "minima": _limpar_minima(dados.get("minima")),
+                 "mensagem": _limpar_mensagem(dados.get("mensagem"))}
     _cache.update(quando=agora, dados=resultado)
     return resultado
 
@@ -139,12 +158,21 @@ def estado(base: Path, forcar: bool = False) -> dict:
     try:
         dados = manifesto(forcar=forcar)
     except AtualizacaoError as exc:
+        # Sem manifesto o app nunca bloqueia: um servidor fora do ar não pode
+        # deixar o usuário sem o aplicativo.
         return {"ok": False, "atual": atual, "nova": None, "versoes": [],
-                "erro": str(exc), "plataforma": atual["plataforma"]}
+                "erro": str(exc), "plataforma": atual["plataforma"],
+                "obrigatoria": False, "minima": 0, "mensagem": ""}
     nova = _maior(dados["versoes"], atual["code"])
+    minima = int(dados.get("minima") or 0)
+    # Só obriga quando existe uma versão que realmente atende ao mínimo; senão
+    # o usuário ficaria preso numa tela sem saída.
+    obrigatoria = bool(minima and atual["code"] < minima
+                       and nova and nova["code"] >= minima)
     return {"ok": True, "atual": atual, "nova": nova,
             "versoes": dados["versoes"][:40], "erro": "",
-            "plataforma": atual["plataforma"]}
+            "plataforma": atual["plataforma"], "obrigatoria": obrigatoria,
+            "minima": minima, "mensagem": str(dados.get("mensagem") or "")}
 
 
 def destino_apk(base: Path, versao: str) -> Path:

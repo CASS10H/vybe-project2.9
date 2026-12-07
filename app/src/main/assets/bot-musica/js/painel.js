@@ -361,6 +361,7 @@ async function iniciar() {
   $('#om_url').textContent = o + '/overlay/' + eu.overlay + '/musicas'; $('#bomcopy').dataset.copy = o + '/overlay/' + eu.overlay + '/musicas';
   seqAtual = null;
   loadFavs(); loadRecoPrefs(); loadRecommendations(); loadDescobertas(); loadDownloads(); loadHomeShelves(); refresh(); carregarConvites(); carregarAtualizacoes(false);
+  verificarAtualizacaoObrigatoria();
   if (window.TikMusicAuth) sincronizar().then(x => { if (x.ok) { loadFavs(); loadLib(); loadPlaylists(); } else if (x.erro) console.warn('[Supabase]', x.erro); }).catch(e => console.warn('[Supabase sync]', e));
 }
 
@@ -2089,6 +2090,206 @@ $('#up_lista')?.addEventListener('click', e => {
     if (window.VybeApp) VybeApp.abrirLink(url); else window.open(url, '_blank');
   }
 });
+
+/* ---- atualização obrigatória -------------------------------------------------
+   O manifesto pode publicar um `code` mínimo aceito. Abaixo dele o app fica
+   coberto por #update-obrigatoria até instalar a versão nova — sem botão de
+   fechar. Se o manifesto não responder (offline, erro), nada bloqueia. */
+const UO_MSG_PADRAO = 'Esta versão do VYBE não é mais compatível com o servidor. Atualize para continuar usando.';
+const UO_CICLO_MS = 6 * 60 * 60 * 1000;   // revalida a cada 6 h com o app aberto
+const UO_VOLTA_MS = 10 * 60 * 1000;       // ao voltar para o app, no máximo a cada 10 min
+let uoDados = null, uoVisivel = false, uoVerificando = false, uoFocoAnterior = null;
+let uoTimer = null, uoCaminho = '', uoUltimaChecagem = 0;
+
+function uoInerte(ativo) {
+  // O conteúdo de fundo sai da árvore de acessibilidade e do foco.
+  for (const sel of ['#app', '#login', '#recuperar', '#diag']) {
+    const el = $(sel);
+    if (!el) continue;
+    if (ativo) { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); }
+    else { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); }
+  }
+}
+
+function uoVersaoTexto(d) {
+  const atual = (d && d.atual) || {}, nova = (d && d.nova) || {};
+  const partes = [];
+  if (atual.versao && atual.versao !== 'desconhecida') {
+    partes.push('Versão instalada ' + atual.versao + (atual.code ? ' (' + atual.code + ')' : ''));
+  }
+  if (nova.versao) partes.push('versão necessária ' + nova.versao + (nova.code ? ' (' + nova.code + ')' : ''));
+  return partes.join(' · ');
+}
+
+function mostrarAtualizacaoObrigatoria(d) {
+  const caixa = $('#update-obrigatoria');
+  if (!caixa || !d) return;
+  const trocou = !uoDados || !uoDados.nova || !d.nova || uoDados.nova.versao !== d.nova.versao;
+  uoDados = d;
+  $('#uo-msg').textContent = (d.mensagem || '').trim() || UO_MSG_PADRAO;
+  $('#uo-versoes').textContent = uoVersaoTexto(d);
+  const notas = (d.nova && d.nova.notas) || [];
+  const lista = $('#uo-notas');
+  lista.innerHTML = '';
+  for (const nota of notas) { const li = document.createElement('li'); li.textContent = nota; lista.appendChild(li); }
+  $('#uo-notas-box').classList.toggle('hide', !notas.length);
+  // Sem a ponte nativa (PC/navegador) não há instalador: sobra o link do APK.
+  const semPonte = !window.VybeApp;
+  $('#uo-baixar').classList.toggle('hide', semPonte);
+  $('#uo-link').classList.toggle('hide', !semPonte);
+  if (trocou) {
+    $('#uo-barra-wrap').classList.add('hide');
+    $('#uo-erro').classList.add('hide');
+    $('#uo-tentar').classList.add('hide');
+    $('#uo-instalar').classList.add('hide');
+    $('#uo-cancelar').classList.remove('hide');
+  }
+  if (!uoVisivel) {
+    uoFocoAnterior = document.activeElement;
+    caixa.classList.remove('hide');
+    caixa.removeAttribute('hidden');
+    document.documentElement.classList.add('uo-travado');
+    uoInerte(true);
+    uoVisivel = true;
+  }
+  const alvo = semPonte ? $('#uo-link') : (uoCaminho ? $('#uo-instalar') : $('#uo-baixar'));
+  setTimeout(() => { try { alvo.focus({preventScroll: true}); } catch (e) { alvo.focus(); } }, 40);
+}
+
+function esconderAtualizacaoObrigatoria() {
+  const caixa = $('#update-obrigatoria');
+  if (!caixa || !uoVisivel) return;
+  clearInterval(uoTimer); uoTimer = null;
+  caixa.classList.add('hide');
+  caixa.setAttribute('hidden', '');
+  document.documentElement.classList.remove('uo-travado');
+  uoInerte(false);
+  uoVisivel = false; uoDados = null; uoCaminho = '';
+  const anterior = uoFocoAnterior; uoFocoAnterior = null;
+  if (anterior && document.contains(anterior)) { try { anterior.focus({preventScroll: true}); } catch (e) {} }
+}
+
+async function verificarAtualizacaoObrigatoria() {
+  if (uoVerificando) return;
+  uoVerificando = true;
+  const ctrl = new AbortController();
+  const prazo = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const token = window.TikMusicAuth ? TikMusicAuth.obterAccessToken() : '';
+    const r = await fetch('/api/atualizacao?forcar=1',
+      {headers: token ? {Authorization: 'Bearer ' + token} : {}, signal: ctrl.signal});
+    if (!r.ok) return;                       // sem sessão ou servidor fora: não bloqueia
+    const d = await r.json();
+    uoUltimaChecagem = Date.now();
+    if (d && d.ok && d.obrigatoria) mostrarAtualizacaoObrigatoria(d);
+    else if (uoVisivel) esconderAtualizacaoObrigatoria();
+  } catch (e) {
+    // offline, timeout ou manifesto inválido: o app segue abrindo normalmente
+  } finally {
+    clearTimeout(prazo);
+    uoVerificando = false;
+  }
+}
+
+function uoErro(msg) {
+  $('#uo-erro').textContent = msg;
+  $('#uo-erro').classList.remove('hide');
+  $('#uo-barra-wrap').classList.add('hide');
+  $('#uo-cancelar').classList.add('hide');
+  $('#uo-baixar').classList.remove('hide');
+  $('#uo-tentar').classList.remove('hide');
+  $('#uo-tentar').focus();
+}
+
+async function uoBaixar() {
+  if (!uoDados) return;
+  const versao = uoDados.nova && uoDados.nova.versao;
+  $('#uo-baixar').classList.add('hide');
+  $('#uo-tentar').classList.add('hide');
+  $('#uo-erro').classList.add('hide');
+  $('#uo-barra-wrap').classList.remove('hide');
+  $('#uo-cancelar').classList.remove('hide');
+  $('#uo-barra').style.width = '0%';
+  $('#uo-barra-txt').textContent = 'Iniciando download…';
+  try {
+    const r = await api('/api/atualizacao/baixar', versao ? {versao} : {}, 'POST', {silencioso: true});
+    if (r && r.erro) throw new Error(r.erro);
+    uoAcompanhar();
+  } catch (e) {
+    uoErro(e.message || 'Não foi possível baixar a atualização.');
+  }
+}
+
+function uoAcompanhar() {
+  clearInterval(uoTimer);
+  uoTimer = setInterval(async () => {
+    let p;
+    try { p = await api('/api/atualizacao/progresso', undefined, 'GET', {silencioso: true}); } catch (e) { return; }
+    const pct = p.total ? Math.min(100, Math.round(p.baixado * 100 / p.total)) : 0;
+    $('#uo-barra').style.width = pct + '%';
+    if (p.estado === 'baixando') $('#uo-barra-txt').textContent = pct + '% de ' + fmtBytes(p.total);
+    if (p.estado === 'pronto') {
+      clearInterval(uoTimer); uoTimer = null;
+      uoCaminho = p.caminho || '';
+      $('#uo-barra').style.width = '100%';
+      $('#uo-barra-txt').textContent = 'Baixado. Toque em instalar para continuar.';
+      $('#uo-cancelar').classList.add('hide');
+      $('#uo-instalar').classList.remove('hide');
+      $('#uo-instalar').focus();
+    } else if (p.estado === 'erro' || p.estado === 'parado') {
+      clearInterval(uoTimer); uoTimer = null;
+      uoErro(p.erro || 'O download parou. Tente de novo.');
+    }
+  }, 900);
+}
+
+function uoInstalar() {
+  if (window.VybeApp && uoCaminho) { window.VybeApp.instalar(uoCaminho); return; }
+  uoAbrirLink();
+}
+
+function uoAbrirLink() {
+  const url = uoDados && uoDados.nova && uoDados.nova.url;
+  if (!url) return;
+  if (window.VybeApp && window.VybeApp.abrirLink) window.VybeApp.abrirLink(url);
+  else window.open(url, '_blank');
+}
+
+function uoCancelar() {
+  api('/api/atualizacao/cancelar', {}, 'POST', {silencioso: true}).catch(() => {});
+  clearInterval(uoTimer); uoTimer = null;
+  $('#uo-cancelar').classList.add('hide');
+  $('#uo-barra-txt').textContent = 'Download cancelado.';
+  $('#uo-baixar').classList.remove('hide');
+  $('#uo-baixar').focus();
+}
+
+$('#uo-baixar')?.addEventListener('click', uoBaixar);
+$('#uo-tentar')?.addEventListener('click', uoBaixar);
+$('#uo-instalar')?.addEventListener('click', uoInstalar);
+$('#uo-link')?.addEventListener('click', uoAbrirLink);
+$('#uo-cancelar')?.addEventListener('click', uoCancelar);
+
+// Esc e o foco não escapam do diálogo enquanto ele estiver aberto.
+document.addEventListener('keydown', e => {
+  if (!uoVisivel) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.key !== 'Tab') return;
+  const focaveis = [...document.querySelectorAll(
+    '#update-obrigatoria button, #update-obrigatoria summary')]
+    .filter(el => el.getClientRects().length && !el.disabled && !el.closest('.hide'));
+  if (!focaveis.length) return;
+  const primeiro = focaveis[0], ultimo = focaveis[focaveis.length - 1];
+  if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+  else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+}, true);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !logado || uoVisivel) return;
+  if (Date.now() - uoUltimaChecagem < UO_VOLTA_MS) return;
+  verificarAtualizacaoObrigatoria();
+});
+setInterval(() => { if (logado && !uoVisivel) verificarAtualizacaoObrigatoria(); }, UO_CICLO_MS);
 
 function m3uParaTexto(t) {
   const out = []; let titulo = '';

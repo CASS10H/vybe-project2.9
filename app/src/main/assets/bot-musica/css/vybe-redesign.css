@@ -534,3 +534,139 @@ html[data-tema="claro"] .tabs {
   border-top-color: rgba(0, 0, 0, .07);
 }
 html[data-tema="claro"] .tabs button { color: #6b6b75; }
+
+/* ---------------- atualização obrigatória ---------------- */
+/* Overlay fora do #app: cobre login e app, sem botão de fechar. Só sai quando a
+   versão instalada atinge o `minima` do manifesto (o app reinicia ao instalar). */
+#update-obrigatoria {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + var(--inset-t)) 18px calc(24px + var(--inset-b));
+  overflow-y: auto;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(30, 215, 96, .16) 0%, rgba(5, 7, 6, 0) 62%),
+    var(--vy-bg);
+}
+#update-obrigatoria[hidden] { display: none !important; }
+
+.uo-card {
+  width: min(420px, 100%);
+  margin: auto;
+  padding: 26px 22px 22px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #0c1411, #080c0a);
+  border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, .7);
+  text-align: center;
+}
+.uo-ico {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #2ff07f, #11b354);
+  color: #04150a;
+  box-shadow: 0 10px 26px rgba(30, 215, 96, .32);
+}
+.uo-ico .ic { width: 27px; height: 27px; stroke-width: 2.2; }
+#uo-titulo {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: #f2f5f3;
+}
+#uo-msg {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #c3cbc6;
+}
+.uo-vers {
+  margin: 0 0 16px;
+  font-size: 12.5px;
+  color: var(--vy-mute);
+  font-variant-numeric: tabular-nums;
+}
+.uo-notas {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--vy-line);
+  text-align: left;
+}
+.uo-notas summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #dfe6e2;
+  min-height: 24px;
+}
+.uo-notas ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #aab3ae;
+}
+.uo-notas li { margin-bottom: 4px; }
+
+.uo-btn {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 10px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+#uo-instalar { background: linear-gradient(160deg, #2ff07f, #11b354) !important; color: #04150a !important; }
+#uo-link { background: rgba(255, 255, 255, .06); color: #e6ece9; border: 1px solid var(--vy-line); }
+.uo-barra-wrap { margin-top: 14px; }
+.uo-barra {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .12);
+  overflow: hidden;
+}
+.uo-barra i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #12b856, var(--ac));
+  transition: width .2s linear;
+}
+#uo-barra-txt {
+  display: block;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--vy-mute);
+  font-variant-numeric: tabular-nums;
+}
+.uo-sec {
+  margin-top: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: none;
+  border: 1px solid var(--vy-line);
+  color: #aab3ae;
+  font-size: 13px;
+}
+.uo-erro {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #ffb4a8;
+  text-align: left;
+}
+@media (max-width: 360px) {
+  .uo-card { padding: 22px 16px 18px; }
+  #uo-titulo { font-size: 19px; }
+}

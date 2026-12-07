@@ -1127,6 +1127,30 @@
   </nav>
 </div>
 
+<!-- ATUALIZAÇÃO OBRIGATÓRIA: fora do #app (o fundo fica inerte enquanto aparece).
+     Sem botão de fechar de propósito: só sai quando a versão instalada atender ao
+     mínimo publicado no manifesto. -->
+<div id="update-obrigatoria" class="uo hide" role="alertdialog" aria-modal="true"
+     aria-labelledby="uo-titulo" aria-describedby="uo-msg" hidden>
+  <div class="uo-card">
+    <div class="uo-ico" aria-hidden="true"><svg class="ic"><use href="#i-download"/></svg></div>
+    <h1 id="uo-titulo">Atualização obrigatória</h1>
+    <p id="uo-msg"></p>
+    <p id="uo-versoes" class="uo-vers"></p>
+    <details id="uo-notas-box" class="uo-notas hide"><summary>O que muda nesta versão</summary><ul id="uo-notas"></ul></details>
+    <button type="button" class="p uo-btn" id="uo-baixar">Atualizar agora</button>
+    <div id="uo-barra-wrap" class="uo-barra-wrap hide">
+      <div class="uo-barra"><i id="uo-barra"></i></div>
+      <small id="uo-barra-txt" role="status" aria-live="polite"></small>
+      <button type="button" id="uo-cancelar" class="uo-sec">Cancelar download</button>
+    </div>
+    <p id="uo-erro" class="uo-erro hide" role="alert"></p>
+    <button type="button" class="p uo-btn hide" id="uo-tentar">Tentar de novo</button>
+    <button type="button" class="p uo-btn hide" id="uo-instalar">Instalar atualização</button>
+    <button type="button" class="uo-btn hide" id="uo-link">Abrir link do APK</button>
+  </div>
+</div>
+
 <script src="js/painel.js"></script>
 <script src="js/social.js"></script>
 
