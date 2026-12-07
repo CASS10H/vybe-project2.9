@@ -486,6 +486,20 @@ function fecharRecuperacao() {
   }
   mostrarLogin();
 }
+/* O Android chama esta função quando o app é aberto pelo link do e-mail de recuperação
+   (App Link da página do VYBE). O link já vem com a sessão, então vai direto para o passo 2. */
+window.vybeRecuperacao = function (link) {
+  const alvo = String(link || '').trim();
+  if (!alvo) return;
+  $('#rec_email').value = '';
+  $('#rec_passo1').classList.add('hide');
+  $('#rec_passo2').classList.remove('hide');
+  $('#rec_link').value = alvo;
+  $('#rec_err').textContent = ''; $('#rec_err2').textContent = '';
+  $('#recuperar').classList.remove('hide');
+  $('#login').classList.add('hide'); $('#app').classList.add('hide');
+  setTimeout(() => $('#rec_senha').focus(), 80);
+};
 /* O backend responde {"erro": "..."} e a ponte nativa {"ok":false,...}: os dois são falha. */
 function contaFalhou(r) { return !r || r.ok === false || !!r.erro; }
 async function chamarConta(nativo, rota, corpo) {

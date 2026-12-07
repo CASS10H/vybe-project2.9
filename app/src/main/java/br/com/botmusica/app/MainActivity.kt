@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var tentativas = 0
     private var pendingNotificationCommand: String? = null
+    private var pendingRecuperacaoLink: String? = null
     private var pageReady = false
 
     // Tela de carregamento nativa: cobre o WebView até o backend local responder. Antes o
@@ -62,6 +63,7 @@ class MainActivity : Activity() {
         ServidorLocal.escolher(this)
         askNotificationPermission()
         pendingNotificationCommand = notificationCommand(intent?.action)
+        pendingRecuperacaoLink = linkRecuperacao(intent)
         // A chave do cofre precisa existir antes de qualquer download ou reprodução.
         runCatching { MusicVault.garantirChave() }
             .onFailure { android.util.Log.e("VYBE", "Cofre indisponível", it) }
@@ -142,6 +144,7 @@ class MainActivity : Activity() {
                 pageReady = true
                 PlayerHub.atualizarCookie()
                 runPendingNotificationCommand()
+                runPendingRecuperacaoLink()
                 esconderSplash()
             }
 
@@ -214,7 +217,32 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingNotificationCommand = notificationCommand(intent?.action)
+        pendingRecuperacaoLink = linkRecuperacao(intent) ?: pendingRecuperacaoLink
         runPendingNotificationCommand()
+        runPendingRecuperacaoLink()
+    }
+
+    /** Link do e-mail de recuperação de senha aberto pelo Android (página do VYBE). */
+    private fun linkRecuperacao(intent: Intent?): String? {
+        val uri = intent?.data ?: return null
+        val esquema = uri.scheme.orEmpty().lowercase()
+        val url = when {
+            esquema == "vybe" && uri.host.equals("recuperacao", true) ->
+                uri.getQueryParameter("link").orEmpty()
+            esquema == "https" && uri.host.equals("cass10h.github.io", true) &&
+                uri.path.orEmpty().startsWith("/Vybe-project/") -> uri.toString()
+            else -> return null
+        }
+        val conteudo = url.contains("access_token=") || url.contains("token=") || url.contains("type=recovery")
+        return if (conteudo) url else null
+    }
+
+    private fun runPendingRecuperacaoLink() {
+        val link = pendingRecuperacaoLink ?: return
+        if (!::web.isInitialized || !pageReady) return
+        pendingRecuperacaoLink = null
+        val js = "window.vybeRecuperacao&&window.vybeRecuperacao(" + JSONObject.quote(link) + ")"
+        web.post { if (::web.isInitialized) web.evaluateJavascript(js, null) }
     }
 
 

@@ -29,6 +29,26 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Link do e-mail de recuperação de senha: o botão abre a página do VYBE, e o
+                 Android oferece o app na escolha. Sem autoVerify: a verificação exigiria o
+                 assetlinks.json na raiz de cass10h.github.io, que é outro repositório. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="cass10h.github.io"
+                    android:pathPrefix="/Vybe-project/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="vybe"
+                    android:host="recuperacao" />
+            </intent-filter>
         </activity>
         <!-- Compartilha o APK baixado com o instalador do Android. -->
         <provider

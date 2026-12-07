@@ -1239,3 +1239,24 @@ Agora o catálogo `public.member_tags` é editável pelo app. Doc:
   e `{{ .Token }}` no template "Reset Password". O app aceita link, `token_hash` e código.
 - **Publicação 1.0.10**: release id `471787598`, commit `3de3e1f`, tag `v1.0.10`,
   APK 48.412.202 B, sha256 `a9dfd88b…7af78b1c`, `minima: 89` mantido.
+
+## 1.1.0 — link do e-mail abre o app na tela de nova senha (code 92)
+- Causa do "a página do esqueci a senha não funciona": a **Site URL** da Supabase aponta
+  para `https://cass10h.github.io` e não existia site nenhum ali — o botão do e-mail dava
+  o 404 do GitHub Pages.
+- Página publicada no branch **`gh-pages`** de `CASS10H/Vybe-project` (arquivos
+  `index.html`, `.well-known/assetlinks.json`, `README.md`): lê `#access_token`/`token`/
+  `error`, mostra "Abrir no VYBE" (`vybe://recuperacao?link=…`) e o link para copiar.
+  Falta o dono ligar em **Settings → Pages → Deploy from a branch → gh-pages / (root)**
+  (o token do robô não tem `pages: write` nem `workflow`; a API devolve 403).
+  URL final: `https://cass10h.github.io/Vybe-project/` — é ela que vai na Site URL e nas
+  Redirect URLs da Supabase.
+- App: `AndroidManifest` ganhou intent-filter `https://cass10h.github.io/Vybe-project/`
+  (sem `autoVerify`, então o Android mostra a escolha) e `vybe://recuperacao`;
+  `MainActivity.linkRecuperacao` + `runPendingRecuperacaoLink` entregam o link ao painel;
+  `window.vybeRecuperacao(link)` (painel.js) abre o passo 2 já preenchido.
+  Teste novo: `tests/test_link_recuperacao_app.py` (7 casos). Suíte: **771 testes OK**.
+- `cass10h.github.io` (repo do site raiz) foi criado e ficou vazio: o token não tem
+  permissão de conteúdo nele (403) nem de apagar o repositório.
+- **Publicação 1.1.0**: release id `471796027`, APK 48.412.478 B,
+  sha256 `eb7f46f7…c03d48a6`, `minima: 89`.
