@@ -995,6 +995,21 @@ pular?". São duas camadas independentes; a soma é o pulo sem espera.
 - Teste em aparelho pendente: o ganho real (pulo e troca no fim) só se confirma com o app
   rodando; a suíte cobre contratos, não o ExoPlayer.
 
+### Publicação (07/12/2026)
+- Releases em `CASS10H/Vybe-project`: `v1.0.6` (id 471708399) e, junto, a `v1.0.5`
+  (id 471708291) que só existia no link temporário — sem ela o `versoes.json` apontaria
+  para uma URL morta. Cada uma com `VYBE-<versao>.apk`, `.sha256` e `versoes.json`.
+- `versoes.json` publicado: `atual` 1.0.6, 7 versões (1.0 a 1.0.6), codes 81→87.
+  Conferido: `releases/latest/download/versoes.json` devolve 1.0.6/87 e
+  `releases/download/v1.0.6/VYBE-1.0.6.apk` responde 200 com 48.348.074 B e sha256
+  `3c521407…b9d239`.
+- Código: `main` (804b1d8) e as tags `v1.0.5` (676b7f4) e `v1.0.6` (c3328f4) enviadas para
+  o repo de código, que hoje se chama `CASS10H/vybe-project2.9` (a URL antiga
+  `bot-musica-android` redireciona; `git push` avisa "This repository moved").
+- Ordem que funcionou para publicar duas versões: tirar o APK mais novo da pasta
+  (`publicar.py` exige que a versão enviada seja a última da pasta), publicar a anterior,
+  devolver o APK e publicar a atual.
+
 ## 1.0.5 — atraso ao tocar, fila travada e tela de carregamento (07/12/2026)
 
 Sintoma relatado: a música demorava a começar e, quando o player era interrompido
