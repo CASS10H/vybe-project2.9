@@ -1211,3 +1211,13 @@ Agora o catálogo `public.member_tags` é editável pelo app. Doc:
   **762 testes OK**. `tests/test_sistema_enxuto.py` passou a esperar `sis-tags` na ordem
   dos grupos e a checar que ele começa oculto; `#tags-busca` usa `aria-label`.
 - `version.json` → 1.0.9 / 90 (pins em `test_design_40.py` e `test_redesign_213.py`).
+- **Publicação 1.0.9**: release id `471774239`, commit `82a033f` na `main`, tag `v1.0.9`.
+  APK 48.412.200 B, sha256 `56c7ac48…157532bc`, espelho em `/workspace/public/APKs/VYBE-1.0.9.apk`.
+  Manifesto publicado com `minima: 89` (quem está abaixo de 89 continua bloqueado; quem está
+  na 89 vê o aviso normal). Conferido: `releases/latest/download/versoes.json` devolve
+  `atual: 1.0.9` e o APK responde 200. `/workspace/public/index.html` atualizado.
+  **Push**: o `origin` aponta para o nome antigo `CASS10H/bot-musica-android`, que recusa
+  push (403). O caminho que funciona é
+  `git push "https://$(cat ~/.vybe-gh-token)@github.com/CASS10H/vybe-project2.9.git" main --tags`.
+  Os tokens `$GITHUB_TOKEN`/`$OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB` desta sessão voltaram
+  "Bad credentials"; o `~/.vybe-gh-token` tem admin no repo e é o que publica.
