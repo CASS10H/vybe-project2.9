@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ desenha a própria splash: usa a mesma marca da tela de carregamento do app,
+         para a abertura não piscar em preto antes do painel. -->
+    <style name="TemaVybe" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tikmusic_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/tikmusic_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimationDuration">200</item>
+        <item name="android:statusBarColor">@color/tikmusic_bg</item>
+        <item name="android:navigationBarColor">@color/tikmusic_bg</item>
+    </style>
+</resources>

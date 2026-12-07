@@ -83,8 +83,8 @@ class AdaptacaoTests(unittest.TestCase):
 
 class VersaoTests(unittest.TestCase):
     def test_versao_4_1_0(self):
-        self.assertEqual(VERSAO["versao"], "1.0.4")
-        self.assertEqual(VERSAO["code"], 85)
+        self.assertEqual(VERSAO["versao"], "1.0.5")
+        self.assertEqual(VERSAO["code"], 86)
 
 
 if __name__ == "__main__":

@@ -715,6 +715,12 @@ async def buscar_auto(q, n=1):
 _urls: dict = {}
 
 
+MIMES_STREAM = {"m4a": "audio/mp4", "mp4": "audio/mp4", "webm": "audio/webm",
+                "mp3": "audio/mpeg", "ogg": "audio/ogg", "oga": "audio/ogg",
+                "opus": "audio/ogg", "flac": "audio/flac", "wav": "audio/wav",
+                "aac": "audio/aac", "m3u8": "application/vnd.apple.mpegurl"}
+
+
 def _resolver_sync(vid):
     # Prefere stream progressivo: o /audio/ proxia os bytes, então um manifesto HLS
     # traria segmentos com URLs do CDN do YouTube, que não existem no servidor local.
@@ -722,18 +728,37 @@ def _resolver_sync(vid):
             "format": "bestaudio[protocol^=http][ext=m4a]/bestaudio[protocol^=http]/bestaudio[ext=m4a]/bestaudio/best"}
     with _youtube_dl_class()(opts) as y:
         info = y.extract_info(f"https://www.youtube.com/watch?v={vid}", download=False)
-    return info["url"], info.get("http_headers") or {}
+    return info["url"], info.get("http_headers") or {}, _mime_do_info(info)
+
+
+def _mime_do_info(info):
+    """Tipo do áudio resolvido, para o player nativo não precisar sondar o /audio/."""
+    ext = str(info.get("ext") or "").lower()
+    if ext in MIMES_STREAM:
+        return MIMES_STREAM[ext]
+    acodec = str(info.get("acodec") or "").lower()
+    for chave, mime in (("mp4a", "audio/mp4"), ("opus", "audio/ogg"),
+                        ("vorbis", "audio/ogg"), ("mp3", "audio/mpeg")):
+        if chave in acodec:
+            return mime
+    return ""
+
+
+def mime_resolvido(vid):
+    """Tipo já conhecido da faixa (vazio se ela ainda não foi resolvida)."""
+    c = _urls.get(vid)
+    return (c[3] if c else "") or ""
 
 
 async def resolver(vid):
     c = _urls.get(vid)
     if c and c[2] > time.time():
         return c[0], c[1]
-    url, h = await asyncio.to_thread(_resolver_sync, vid)
+    url, h, mime = await asyncio.to_thread(_resolver_sync, vid)
     if len(_urls) > 200:   # descarta links expirados para não crescer sem limite
         for k in [k for k, v in _urls.items() if v[2] <= time.time()]:
             _urls.pop(k, None)
-    _urls[vid] = (url, h, time.time() + 3000)
+    _urls[vid] = (url, h, time.time() + 3000, mime)
     return url, h
 
 
@@ -1009,7 +1034,14 @@ class Sessao:
             self.t_tiktok = asyncio.create_task(self.loop_tiktok())
 
     def estado(self):
-        return {"atual": self.atual, "tocando": self.tocando, "pausado": self.pausado,
+        # Cópia com o tipo do áudio: o player nativo carrega a faixa sem sondar o /audio/
+        # (a sonda custava uma resolução inteira do yt-dlp antes de cada música).
+        atual = dict(self.atual) if self.atual else None
+        if atual:
+            mime = mime_resolvido(str(atual.get("id") or ""))
+            if mime:
+                atual["mime"] = mime
+        return {"atual": atual, "tocando": self.tocando, "pausado": self.pausado,
                 "volume": self.volume, "autoplay": self.autoplay, "conectado": self.conectado,
                 "fila": self.fila, "log": list(self.log)[:25], "imp": self.imp,
                 "seq": self.seq, "tiktok": self.tiktok, "repeat_track": self.repeat_track,
@@ -1291,6 +1323,43 @@ class Sessao:
             self.acordar.set()
         return entraram
 
+    async def _aguardar_fim(self, item, seq):
+        """Espera o fim da faixa sem depender de um único cliente.
+
+        O sinal normal é o /api/terminou do player. Se ele morrer (tela apagada, stream
+        recusado, ExoPlayer travado), ninguém avisa e a fila ficava parada até o usuário
+        trocar de música à mão. Aqui a espera é fatiada e desiste em três casos:
+        fim estimado pela duração, silêncio do player (sem posição nova) e prazo estourado.
+        """
+        dur = int(item.get("duracao") or 0)
+        # Sem duração conhecida não há como estimar: 12 min é o teto de uma faixa.
+        prazo = max(150.0, dur * 1.6 + 90.0) if dur else 720.0
+        inicio = time.time()
+        comecou = False
+        while True:
+            try:
+                await asyncio.wait_for(self.evt_fim.wait(), timeout=10)
+                return True
+            except asyncio.TimeoutError:
+                pass
+            if self.seq != seq:
+                return True
+            if self.pausado:      # pausa não conta como travamento
+                inicio = time.time()
+                continue
+            # O player avisa a posição a cada poucos segundos, com a tela apagada inclusive.
+            if self.pos_t > inicio:
+                comecou = True
+            if dur and self.posicao() >= dur - 2:
+                return True       # terminou sem avisar: o relógio já passou do fim
+            if not comecou:
+                if time.time() - inicio > 45:
+                    return False  # o player nunca abriu o stream desta faixa
+            elif time.time() - self.pos_t > 90:
+                return False      # tocou e parou de dar sinal: player morto
+            if time.time() - inicio > prazo:
+                return False
+
     async def loop_player(self):
         ultimo = None
         while True:
@@ -1333,8 +1402,19 @@ class Sessao:
                 self._retomar_pos, self._retomar_id = 0.0, ""
                 self.tocando = True
                 self.salvar_player(forcar=True)
-                await self.evt_fim.wait()   # o painel avisa quando termina
+                seq = self.seq
+                concluiu = await self._aguardar_fim(item, seq)
                 self.tocando = False
+                if not concluiu:
+                    # Uma segunda chance: o CDN costuma recusar o primeiro pedido.
+                    if not item.get("_retry") and not self.offline_mode:
+                        self.fila.insert(0, {**item, "_retry": 1})
+                        self.say(f"⚠️ {item['titulo']}: o player travou, tentando de novo")
+                    else:
+                        self.registrar_falha(item, "o player parou de responder")
+                        self.say(f"⚠️ Pulei “{item['titulo']}”: o player travou")
+                    self.atual = None
+                    continue
                 self.historico.appendleft({**item, "quando": time.time()})
                 ouvidos = int(self.pos or 0) or int(self.pos_dur or item.get("duracao") or 0)
                 if ouvidos >= 20:
@@ -3331,6 +3411,11 @@ async def audio(vid: str, req: Request):
             try:
                 async for chunk in up.aiter_raw():
                     yield chunk
+            except Exception:
+                # Stream cortado no meio (rede mudou, link venceu): esquece o link para a
+                # próxima tentativa resolver de novo, em vez de repetir o mesmo erro.
+                _urls.pop(vid, None)
+                raise
             finally:
                 await up.aclose()
                 await cli.aclose()
@@ -4045,6 +4130,22 @@ async def api_limpar(req: Request):
     s.fila.clear()
     s.salvar_player(forcar=True)
     return {"ok": True}
+
+
+@app.post("/api/falhou")
+async def api_falhou(req: Request):
+    """O player nativo avisa que esta faixa não tocou (link recusado, stream travado).
+
+    Sem esse aviso o servidor ficava esperando o "terminou" de uma faixa que nunca
+    começou, e a fila só andava quando o usuário escolhia outra música.
+    """
+    s = auth(req)
+    d = await req.json()
+    if d.get("seq") == s.seq and s.evt_fim and s.atual:
+        s.registrar_falha(s.atual, str(d.get("motivo") or "o player não conseguiu tocar")[:120])
+        s.evt_fim.set()
+        return {"ok": True}
+    return {"ok": False}
 
 
 @app.post("/api/terminou")

@@ -169,13 +169,13 @@ class VybeBridge(private val contexto: Context) {
     }
 
     @JavascriptInterface
-    fun tocar(id: String, titulo: String, artista: String, duracao: Double, seq: Int) {
+    fun tocar(id: String, titulo: String, artista: String, duracao: Double, seq: Int, mime: String) {
         // Cookie e serviço na thread principal: a sonda de tipo (Tocador) só roda depois,
         // já com o cookie da sessão em mãos (o /audio/ responde 401 sem ele).
         Handler(Looper.getMainLooper()).post {
             PlayerHub.atualizarCookie()
             iniciarServico()
-            Tocador.tocar(id, titulo, artista, duracao, seq)
+            Tocador.tocar(id, titulo, artista, duracao, seq, mime)
         }
     }
 
@@ -184,7 +184,17 @@ class VybeBridge(private val contexto: Context) {
     fun seqCarregado(): Int = PlayerHub.seqCarregado
 
     @JavascriptInterface
-    fun retomar() = PlayerHub.doPainel { it.play() }
+    fun retomar() = PlayerHub.doPainel { p ->
+        // Depois de um erro o ExoPlayer fica em IDLE e o play() sozinho não faz nada:
+        // o usuário apertava play e a música continuava parada até trocar de faixa.
+        if (p.playbackState == Player.STATE_IDLE || p.playbackState == Player.STATE_ENDED) {
+            PlayerHub.idCarregado = ""
+            PlayerHub.seqCarregado = -1
+            p.prepare()
+            Backend.sincronizar()
+        }
+        p.play()
+    }
 
     @JavascriptInterface
     fun pausar() = PlayerHub.doPainel { it.pause() }
@@ -240,6 +250,9 @@ object Tocador {
     private val BASE: String get() = ServidorLocal.url()
     private const val ID_VALIDO = "^[0-9A-Za-z_-]{1,64}$"
 
+    /** Tipo já descoberto por faixa: a sonda custa uma resolução do yt-dlp no servidor. */
+    private val mimes = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     /** Faixa em processo de carga ("seq:id"), para não abrir duas cargas ao mesmo tempo. */
     private var emCurso = ""
 
@@ -255,14 +268,20 @@ object Tocador {
         emCurso = ""
     }
 
-    fun tocar(faixa: String, titulo: String, artista: String, duracao: Double, seq: Int) {
+    fun tocar(faixa: String, titulo: String, artista: String, duracao: Double, seq: Int, mime: String = "") {
         val id = faixa.trim()
         if (!Regex(ID_VALIDO).matches(id)) return
         if (id == PlayerHub.idCarregado && seq == PlayerHub.seqCarregado) return
         if (!reservar("$seq:$id")) return
+        val conhecido = mime.ifBlank { mimes[id] ?: "" }
+        if (conhecido.isNotBlank()) {
+            Handler(Looper.getMainLooper()).post { carregar(id, titulo, artista, duracao, conhecido, seq) }
+            return
+        }
         Thread {
-            val mime = mimeDoStream(id)
-            Handler(Looper.getMainLooper()).post { carregar(id, titulo, artista, duracao, mime, seq) }
+            val tipo = mimeDoStream(id)
+            if (tipo != null) mimes[id] = tipo
+            Handler(Looper.getMainLooper()).post { carregar(id, titulo, artista, duracao, tipo, seq) }
         }.start()
     }
 
@@ -406,6 +425,21 @@ object Backend {
         seguirFila()
     }
 
+    /** Faixa que não tocou de jeito nenhum: o servidor pula em vez de esperar o fim. */
+    fun falhou(seq: Int, motivo: String) = assincrono {
+        val texto = JSONObject.quote(motivo.take(120))
+        post("/api/falhou", "{\"seq\":$seq,\"motivo\":$texto}")
+        seguirFila()
+    }
+
+    /**
+     * Posição da faixa para o servidor. O painel já fazia isso, mas com a tela apagada o
+     * WebView congela e o servidor ficava sem saber se a música andava ou tinha travado.
+     */
+    fun posicao(seq: Int, posMs: Long, durMs: Long) = assincrono {
+        post("/api/posicao", "{\"seq\":$seq,\"pos\":${posMs / 1000.0},\"dur\":${durMs / 1000.0}}")
+    }
+
     @Volatile private var sincronizando = false
 
     fun sincronizar() = assincrono { sincronizarAgora() }
@@ -438,7 +472,7 @@ object Backend {
             if (id == PlayerHub.idCarregado && seq == PlayerHub.seqCarregado) return false
             Tocador.tocar(
                 id, atual.optString("titulo"), atual.optString("artista"),
-                atual.optDouble("duracao", 0.0), seq,
+                atual.optDouble("duracao", 0.0), seq, atual.optString("mime"),
             )
             return PlayerHub.idCarregado == id && PlayerHub.seqCarregado == seq
         } finally {

@@ -4,11 +4,16 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -20,6 +25,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -33,6 +42,13 @@ class MainActivity : Activity() {
     private var tentativas = 0
     private var pendingNotificationCommand: String? = null
     private var pageReady = false
+
+    // Tela de carregamento nativa: cobre o WebView até o backend local responder. Antes o
+    // app abria o painel antes do servidor subir e o usuário via a página preta de erro.
+    private lateinit var splash: View
+    private lateinit var splashStatus: TextView
+    private lateinit var splashBotao: TextView
+    private var erroPrincipal = false
 
     // Seletor de arquivos (<input type="file"> do painel)
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -105,21 +121,28 @@ class MainActivity : Activity() {
             override fun onReceivedError(
                 view: WebView?, request: WebResourceRequest?, error: WebResourceError?
             ) {
-                // O servidor local leva alguns segundos para subir: tenta de novo, sem repetir o aviso.
-                if (request?.isForMainFrame == true && tentativas < MAX_TENTATIVAS) {
-                    if (tentativas == 0) {
-                        Toast.makeText(this@MainActivity, "Iniciando o VYBE…", Toast.LENGTH_SHORT).show()
-                    }
+                // O servidor local pode cair (ou ainda estar subindo): a tela de carregamento
+                // continua na frente e tenta de novo, em vez de mostrar a página preta de erro.
+                if (request?.isForMainFrame != true) return
+                erroPrincipal = true
+                if (tentativas < MAX_TENTATIVAS) {
                     tentativas++
-                    web.postDelayed({ web.loadUrl(URL_LOCAL) }, 1800)
+                    web.postDelayed({
+                        erroPrincipal = false
+                        web.loadUrl(URL_LOCAL)
+                    }, 1500)
+                } else {
+                    mostrarFalhaSplash()
                 }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
+                if (erroPrincipal) return
                 tentativas = 0
                 pageReady = true
                 PlayerHub.atualizarCookie()
                 runPendingNotificationCommand()
+                esconderSplash()
             }
 
             // Links para fora do painel (ex.: TikTok, YouTube) abrem no navegador, não dentro do app.
@@ -181,8 +204,10 @@ class MainActivity : Activity() {
             insets
         }
         root.addView(web)
+        splash = montarSplash()
+        root.addView(splash)
         setContentView(root)
-        web.loadUrl(URL_LOCAL)
+        iniciarServidorEEntrar()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -463,6 +488,127 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    /** Tela de carregamento: logo, progresso e um recado — nunca a página preta de erro. */
+    private fun montarSplash(): View {
+        val caixa = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#000000"))
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+        }
+        caixa.addView(ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher_foreground)
+            contentDescription = null
+            layoutParams = LinearLayout.LayoutParams(dp(136), dp(136))
+        })
+        caixa.addView(TextView(this).apply {
+            text = "VYBE"
+            setTextColor(Color.WHITE)
+            textSize = 30f
+            letterSpacing = 0.32f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, dp(16), 0, 0)
+        })
+        caixa.addView(TextView(this).apply {
+            text = "Sua música, do seu jeito ♪"
+            setTextColor(Color.parseColor("#9AA0A6"))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(28))
+        })
+        caixa.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#00E0A0"))
+            layoutParams = LinearLayout.LayoutParams(dp(200), dp(4))
+        })
+        splashStatus = TextView(this).apply {
+            text = "Carregando…"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, 0)
+        }
+        caixa.addView(splashStatus)
+        splashBotao = TextView(this).apply {
+            text = "Tentar de novo"
+            setTextColor(Color.BLACK)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#00E0A0"))
+            setPadding(dp(22), dp(10), dp(22), dp(10))
+            visibility = View.GONE
+            setOnClickListener { iniciarServidorEEntrar() }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(20) }
+        }
+        caixa.addView(splashBotao)
+        return caixa
+    }
+
+    /**
+     * Só abre o painel quando o backend local responde: o WebView mostrava a página de erro
+     * do Android se o Python ainda estivesse subindo (o app levava ~5 s para ficar pronto).
+     */
+    private fun iniciarServidorEEntrar() {
+        if (::splash.isInitialized) {
+            splash.animate().cancel()
+            splash.alpha = 1f
+            splashBotao.visibility = View.GONE
+            splashStatus.text = "Carregando…"
+        }
+        Thread {
+            val limite = System.currentTimeMillis() + ESPERA_SERVIDOR
+            var passos = 0
+            while (System.currentTimeMillis() < limite) {
+                if (servidorPronto()) {
+                    runOnUiThread { if (!isFinishing) web.loadUrl(URL_LOCAL) }
+                    return@Thread
+                }
+                passos++
+                if (passos % 10 == 0) {
+                    val segundos = passos * 300 / 1000
+                    runOnUiThread {
+                        if (::splashStatus.isInitialized && splash.parent != null) {
+                            splashStatus.text = "Preparando o player… ${segundos}s"
+                        }
+                    }
+                }
+                try {
+                    Thread.sleep(300)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
+            }
+            runOnUiThread { mostrarFalhaSplash() }
+        }.start()
+    }
+
+    private fun servidorPronto(): Boolean = try {
+        val conn = URL(ServidorLocal.url("/health")).openConnection() as HttpURLConnection
+        conn.connectTimeout = 900
+        conn.readTimeout = 900
+        try { conn.responseCode in 200..299 } finally { conn.disconnect() }
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun mostrarFalhaSplash() {
+        if (!::splashStatus.isInitialized) return
+        splashStatus.text = "Não consegui iniciar o serviço local.\nToque em tentar de novo."
+        splashBotao.visibility = View.VISIBLE
+    }
+
+    private fun esconderSplash() {
+        if (!::splash.isInitialized || splash.parent == null) return
+        splash.animate().alpha(0f).setDuration(200).withEndAction {
+            (splash.parent as? ViewGroup)?.removeView(splash)
+        }.start()
+    }
+
+    private fun dp(valor: Int): Int = (valor * resources.displayMetrics.density).toInt()
+
     /** Entrega ao painel o estado do player nativo (posição, duração, play/pause, fim). */
     private fun enviarParaJs(estado: Map<String, Any?>) {
         if (!::web.isInitialized) return
@@ -489,6 +635,8 @@ class MainActivity : Activity() {
         const val ACTION_NOTIF_TOGGLE = "br.com.botmusica.app.NOTIF_TOGGLE"
         const val ACTION_NOTIF_NEXT = "br.com.botmusica.app.NOTIF_NEXT"
         private const val MAX_TENTATIVAS = 40
+        /** Tempo que a tela de carregamento espera o backend local antes de oferecer "tentar de novo". */
+        private const val ESPERA_SERVIDOR = 60_000L
         private const val REQ_PICK = 101
         private const val REQ_EXPORT_TEXT = 103
         private val TOKEN_OK = Regex("[A-Za-z0-9_-]{20,64}")

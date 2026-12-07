@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo preto desde o primeiro frame: o app abria com a janela clara do tema padrão. -->
+    <style name="TemaVybe" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tikmusic_bg</item>
+        <item name="android:statusBarColor">@color/tikmusic_bg</item>
+        <item name="android:navigationBarColor">@color/tikmusic_bg</item>
+    </style>
+</resources>

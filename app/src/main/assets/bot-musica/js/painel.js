@@ -30,7 +30,7 @@ const auEl = $('#au');
 // Este adaptador expõe a mesma interface do <audio> para o resto do painel seguir igual.
 const PLAYER_NATIVO = !!(window.VybePlayer && window.VybePlayer.disponivel && window.VybePlayer.disponivel());
 function criarPlayerNativo(){
-  const st = {src:'', pos:0, dur:0, pausado:true, fim:false, vol:1, titulo:'', artista:'', duracao:0};
+  const st = {src:'', pos:0, dur:0, pausado:true, fim:false, vol:1, titulo:'', artista:'', duracao:0, mime:''};
   const chamar = (fn, ...args) => { try { const p = window.VybePlayer; if (p && typeof p[fn] === 'function') p[fn](...args); } catch (e) { console.warn('[VYBE] player nativo:', e); } };
   const api_nativa = {
     get src(){ return st.src; },
@@ -40,7 +40,9 @@ function criarPlayerNativo(){
       const proprio = /^\/audio\/([0-9A-Za-z_-]{1,64})$/.exec(st.src);
       const id = proprio ? proprio[1] : st.src.split('/').pop();
       const seq = proprio && typeof seqAtual === 'number' ? seqAtual : -1;
-      chamar('tocar', id, st.titulo, st.artista, Number(st.duracao) || 0, seq);
+      // O "mime" vem do /api/estado: sem ele o Kotlin sondava o /audio/ antes de tocar,
+      // e essa sonda resolvia a faixa de novo (1 a 3 s de atraso em cada música).
+      chamar('tocar', id, st.titulo, st.artista, Number(st.duracao) || 0, seq, st.mime || '');
     },
     get currentTime(){ return st.pos / 1000; },
     set currentTime(t){ st.pos = Math.round((Number(t) || 0) * 1000); chamar('buscar', st.pos); },
@@ -52,7 +54,7 @@ function criarPlayerNativo(){
     play(){ st.pausado = false; chamar('retomar'); return Promise.resolve(); },
     pause(){ st.pausado = true; chamar('pausar'); },
     addEventListener(){}, removeEventListener(){},
-    definirMetadados(a){ st.titulo = (a && a.titulo) || ''; st.artista = (a && a.artista) || ''; st.duracao = (a && a.duracao) || 0; },
+    definirMetadados(a){ st.titulo = (a && a.titulo) || ''; st.artista = (a && a.artista) || ''; st.duracao = (a && a.duracao) || 0; st.mime = (a && a.mime) || ''; },
   };
   // O fim da faixa é tratado no Kotlin (que chama /api/terminou), por isso não disparamos onended.
   window.tmPlayerEstado = (o) => {
@@ -626,6 +628,21 @@ function sincronizarAudio(s) {
   } else if (!au.paused) {
     au.pause();
   }
+}
+
+// Tocar agora: o servidor troca a faixa no ciclo dele (o /api/tocar só enfileira no topo).
+// Sem esperar a troca aqui, o som só começava no refresh periódico de 3 s — era o atraso
+// que o pessoal relatava entre tocar numa música e ela começar.
+async function tocarAgora(id) {
+  const r = await api('/api/tocar', {id});
+  if (!r.ok) throw new Error(r.erro || r.msg || 'Não foi possível reproduzir.');
+  const seqAntes = S && S.seq;
+  for (let i = 0; i < 16; i++) {
+    try { await refresh(); } catch (e) { console.warn('[VYBE] estado:', e); }
+    if (S && S.seq !== seqAntes && S.atual && String(S.atual.id) === String(id)) break;
+    await new Promise(res => setTimeout(res, 250));
+  }
+  return r;
 }
 
 async function refresh() {
@@ -1598,7 +1615,7 @@ document.addEventListener('click', async e => {
     catch (err) { toast(err.message || 'Não foi possível adicionar.', 'err'); }
     return;
   }
-  api('/api/tocar',{id}).then(r=>{ if(r.ok) toast('Reprodução iniciada'); else toast(r.erro||'Não foi possível reproduzir.','warn'); }).catch(()=>toast('Falha ao iniciar reprodução.','err'));
+  tocarAgora(id).then(()=>toast('Reprodução iniciada')).catch(e=>toast(e.message||'Falha ao iniciar reprodução.','err'));
 });
 
 document.addEventListener('click', async e => {
@@ -1719,7 +1736,7 @@ document.addEventListener('click', async e => {
       toast(r.msg || (r.ok ? 'Adicionada à fila' : 'Não foi possível adicionar'), r.ok ? 'ok' : 'warn');
       if (r.ok) { b.classList.add('done'); b.innerHTML = ic('check'); }
     }
-    else if (d.dlplay !== undefined) { const r=await api('/api/tocar',{id:d.dlplay}); if(!r.ok) throw new Error(r.erro||r.msg||'Não foi possível tocar'); document.querySelector('[data-tab="fila"]')?.click(); toast('Download enviado para reprodução'); }
+    else if (d.dlplay !== undefined) { await tocarAgora(d.dlplay); document.querySelector('[data-tab="fila"]')?.click(); toast('Download enviado para reprodução'); }
     else if (d.dldel !== undefined) { const r=await api('/api/downloads/'+encodeURIComponent(d.dldel),undefined,'DELETE'); if(!r.ok) throw new Error(r.erro||'Falha ao apagar'); await loadDownloads(); await loadEspaco(); toast('Download removido'); }
     else if (d.convCopy !== undefined) { await copiar(d.convCopy, 'Convite copiado'); }
     else if (d.convDel !== undefined) { const r = JSON.parse(TikMusicAuth.apagarConvite(d.convDel)); if (!r.ok) throw new Error(r.erro || 'Falha ao apagar o convite'); toast('Convite apagado'); await carregarConvites(); }
@@ -1742,7 +1759,7 @@ document.addEventListener('click', async e => {
       }
     }
     else if (d.plsel !== undefined) { await openPlaylist(d.plsel); }
-    else if (d.plplay !== undefined) { const t=plTracksAtual[+d.plplay]; if(!t || !t.vid) throw new Error('Faixa sem identificador reproduzível.'); const r=await api('/api/tocar',{id:t.vid}); if(!r.ok) throw new Error(r.erro||r.msg||'Não foi possível reproduzir.'); toast('Reprodução iniciada'); }
+    else if (d.plplay !== undefined) { const t=plTracksAtual[+d.plplay]; if(!t || !t.vid) throw new Error('Faixa sem identificador reproduzível.'); await tocarAgora(t.vid); toast('Reprodução iniciada'); }
     else if (b.id === 'bpl_play') {
       if (!activePlaylistId) throw new Error('Abra uma playlist primeiro.');
       if (plTocandoEsta()) { await api('/api/pausa', {}); toast(S && S.pausado ? 'Continuando a playlist' : 'Pausado'); }

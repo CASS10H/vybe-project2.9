@@ -932,3 +932,64 @@
   para rodar `publicar.py`.
 - Canal antigo `CASS10H/bot-musica-android` não recebe a 1.0.4: a ponte da 1.0.3 já migra
   quem estava em 1.0/1.0.1/1.0.2 para o canal novo.
+
+## 1.0.5 — atraso ao tocar, fila travada e tela de carregamento (07/12/2026)
+
+Sintoma relatado: a música demorava a começar e, quando o player era interrompido
+(queda de rede, tela apagada, stream recusado), o app ficava mudo até trocar de faixa.
+
+### Atraso ao tocar (3 causas somadas)
+1. **Refresh de 3 s**: `POST /api/tocar` só põe a faixa no topo da fila; quem descobre a
+   troca é o `refresh()` periódico do painel. Agora existe `tocarAgora(id)` em
+   `js/painel.js`, que espera `S.seq` mudar (até 4 s, em passos de 250 ms) e é usado nos
+   três pontos de "tocar agora" (card, download e faixa da playlist).
+2. **Sonda de tipo bloqueante**: `Tocador.mimeDoStream()` fazia `GET /audio/{id}` com
+   `Range: bytes=0-0` antes de cada música; o servidor resolvia a faixa de novo no
+   yt-dlp (1–3 s). Agora `Sessao.estado()` devolve `atual.mime` (de `_urls[vid][3]`,
+   preenchido por `_resolver_sync`/`_mime_do_info`), o painel manda no `tocar(...)` e o
+   Kotlin carrega direto. A sonda continua como reserva, com cache por id em `mimes`.
+3. **Retentativas espaçadas**: `recuperar()` esperava `2500 ms × tentativa`; agora
+   `1200 ms × tentativa`.
+
+### Fila travada até trocar de faixa
+`loop_player()` esperava `evt_fim` sem prazo. Se o player morresse, ninguém avisava e
+`tocando` ficava `true` para sempre — o `seq` não mudava e o painel não recarregava nada.
+- `Sessao._aguardar_fim()` (fatias de 10 s) desiste quando: a posição passou do fim
+  (terminou sem aviso), o player nunca abriu o stream (45 s), o player tocou e parou de
+  mandar posição (90 s) ou o prazo `duração × 1.6 + 90 s` estourou. Pausa não conta.
+  Nesses casos a faixa volta para o topo uma vez (`_retry`) e, se repetir, vai para
+  `nao_tocadas` com motivo — a fila nunca fica parada.
+- `POST /api/falhou {seq, motivo}`: o player nativo avisa quando desiste da faixa
+  (6 tentativas) e o servidor segue a fila na hora.
+- `PlaybackService`: `vigiarTravamento()` (BUFFERING > 15 s, posição congelada > 20 s com
+  `isPlaying`), `pulsar()` (posição a cada 5 s em `/api/posicao`, para o servidor saber
+  que a fila anda mesmo com a tela apagada), `erroPendente` (erro durante pausa é
+  retomado no play) e `acompanharFaixa()` (zera contadores quando o `seq` muda).
+- `VybePlayer.retomar()`: em `STATE_IDLE`/`STATE_ENDED` (estado depois de erro) faz
+  `prepare()` + `Backend.sincronizar()`, senão `play()` não fazia nada.
+- `/audio/{vid}`: stream cortado no meio agora remove o link de `_urls`, então a próxima
+  tentativa resolve de novo em vez de repetir o CDN que falhou.
+
+### Tela de carregamento
+`MainActivity` monta `montarSplash()` (logo, "VYBE", barra indeterminada, "Carregando…")
+e `iniciarServidorEEntrar()` só chama `web.loadUrl()` quando `/health` responde (sonda de
+300 ms, até 60 s). `onReceivedError` da moldura principal mantém a tela de carregamento e
+tenta de novo (`MAX_TENTATIVAS`); depois disso aparece "Tentar de novo". O Toast
+"Iniciando o VYBE…" saiu. `values/styles.xml` + `values-v31/styles.xml` (`TemaVybe`):
+fundo preto desde o primeiro frame e, no Android 12+, splash do sistema com o ícone do app
+(`windowSplashScreenAnimatedIcon`), sem piscar preto na abertura.
+
+### Verificação
+- Suíte: **664 testes OK** (`cd app/src/main/python && python -m unittest tests.test_*`).
+  Novos: `tests/test_reproducao_101.py` (espera com prazo, mime no estado, `/api/falhou`,
+  contratos de `painel.js` e do Kotlin). `test_fluxo_adicionar.py` passou a contar
+  `tocarAgora(` em vez de `api('/api/tocar'`.
+- `version.json` → 1.0.5 / 86. Build:
+  `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/workspace/android-sdk VYBE_BUILD_PYTHON=$(uv python find 3.11) /workspace/tools/gradle-8.11.1/bin/gradle assembleRelease --no-daemon`
+  → `app/build/outputs/apk/release/VYBE-release.apk` (48.348.066 B,
+  sha256 `664d2b42…f6e9be`, `versionCode 86`), cópia em
+  `/workspace/public/APKs/VYBE-1.0.5.apk` + `.sha256`.
+- Ambiente novo (sem JDK): `sudo apt-get install -y openjdk-21-jdk-headless unzip` e
+  `uv python install 3.11`; o `.venv` de `/workspace` continua apontando para o Python do
+  `uv` (3.11.18) e serve de `VYBE_BUILD_PYTHON`. Testes rodam no Python do sistema com
+  `pip install fastapi uvicorn httpx yt-dlp==2026.10.26 TikTokLive==6.6.5 pyee==11.1.0 app/vendor/protobuf3-to-dict`.

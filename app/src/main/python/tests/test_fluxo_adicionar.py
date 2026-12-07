@@ -27,7 +27,7 @@ class TestModoPlaylist(unittest.TestCase):
         self.js = JS.read_text(encoding="utf-8")
 
     def test_clique_na_linha_adiciona_no_modo_playlist(self):
-        trecho = bloco(self.js, "document.addEventListener('click', async e => {\n  const card=e.target.closest('article[data-vid]')", "api('/api/tocar',{id})")
+        trecho = bloco(self.js, "document.addEventListener('click', async e => {\n  const card=e.target.closest('article[data-vid]')", "tocarAgora(id)")
         self.assertIn("if (plAddMode)", trecho)
         self.assertIn("adicionarNaPlaylist(", trecho)
 
@@ -80,10 +80,16 @@ class TestFilaNaoInterrompe(unittest.TestCase):
         self.assertNotIn("api('/api/tocar'", trecho)
 
     def test_somente_tocar_agora_usa_api_tocar(self):
+        # 1.0.5: a chamada crua ao /api/tocar ficou só dentro de tocarAgora(), que ainda
+        # espera a troca da faixa para o som começar na hora em vez de no refresh de 3 s.
         usos = [linha for linha in self.js.splitlines() if "api('/api/tocar'" in linha]
+        self.assertEqual(len(usos), 1, usos)
+        self.assertIn("async function tocarAgora", self.js)
+        chamadas = [linha for linha in self.js.splitlines()
+                    if "tocarAgora(" in linha and "async function" not in linha]
         # Só três intenções explícitas de "tocar agora": card, download e faixa da playlist.
-        self.assertEqual(len(usos), 3, usos)
-        for linha in usos:
+        self.assertEqual(len(chamadas), 3, chamadas)
+        for linha in chamadas:
             for marca in ("d.recadd", "d.descadd", "d.add", "d.lib", "d.pladd"):
                 self.assertNotIn(marca, linha)
 
