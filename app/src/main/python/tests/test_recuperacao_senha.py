@@ -25,6 +25,7 @@ class SupabaseFalsa(BaseHTTPRequestHandler):
     verificacoes: list[str] = []
     TOKEN_VALIDO = "TOKEN-BOM-0123456789abcdef"
     TOKEN_REDIRECIONA = "TOKEN-REDIRECIONA-0123456789abcdef"
+    HASH_VALIDO = "hash-bom-0123456789abcdef"
     ACESSO_VENCIDO = "acesso-vencido"
 
     def log_message(self, *args):
@@ -58,10 +59,18 @@ class SupabaseFalsa(BaseHTTPRequestHandler):
                 return self._responder(429, {"message": "email rate limit exceeded"})
             return self._responder(200, {})
         if rota.path == "/auth/v1/verify":
-            SupabaseFalsa.verificacoes.append(str(corpo.get("token_hash") or corpo.get("token") or ""))
-            token = str(corpo.get("token_hash") or corpo.get("token") or "")
+            # Como a Supabase: `token` e `token_hash` são campos distintos. Mandar o
+            # token do link em `token_hash` (ou vice-versa) é recusado.
+            campo = "token_hash" if "token_hash" in corpo else "token"
+            token = str(corpo.get(campo) or "")
+            SupabaseFalsa.verificacoes.append(f"{campo}={token}")
             if corpo.get("type") != "recovery":
                 return self._responder(400, {"message": "tipo inválido"})
+            if campo == "token_hash":
+                if token == SupabaseFalsa.HASH_VALIDO:
+                    return self._responder(200, {"access_token": "acesso-hash", "refresh_token": "r3",
+                                                 "user": {"id": "u-1", "email": "eu@exemplo.com"}})
+                return self._responder(401, {"message": "Token has expired or is invalid"})
             if token == SupabaseFalsa.TOKEN_REDIRECIONA:
                 return self._responder(303, None, {
                     "Location": "http://127.0.0.1/#access_token=acesso-redirect&refresh_token=r2&type=recovery"})
@@ -142,6 +151,19 @@ class RecuperacaoSenhaTest(unittest.TestCase):
         resultado = self.rodar(self.conta.redefinir(link, "senhaNova123"))
         self.assertTrue(resultado["ok"])
         self.assertEqual(SupabaseFalsa.senhas, ["senhaNova123"])
+
+    def test_redefinir_com_link_que_usa_token_hash(self):
+        """Template com `{{ .TokenHash }}`: o valor só vale no campo `token_hash`."""
+        link = f"{self.url}/auth/v1/verify?token_hash={SupabaseFalsa.HASH_VALIDO}&type=recovery"
+        self.assertTrue(self.rodar(self.conta.redefinir(link, "senhaNova123"))["ok"])
+        self.assertEqual(SupabaseFalsa.senhas, ["senhaNova123"])
+        self.assertIn(f"token_hash={SupabaseFalsa.HASH_VALIDO}", SupabaseFalsa.verificacoes)
+
+    def test_redefinir_manda_o_token_do_link_no_campo_token(self):
+        """O link padrão da Supabase usa `token`; mandar em `token_hash` é recusado."""
+        link = f"{self.url}/auth/v1/verify?token={SupabaseFalsa.TOKEN_VALIDO}&type=recovery"
+        self.rodar(self.conta.redefinir(link, "senhaNova123"))
+        self.assertEqual(SupabaseFalsa.verificacoes[0], f"token={SupabaseFalsa.TOKEN_VALIDO}")
 
     def test_redefinir_com_codigo_de_seis_digitos(self):
         self.assertTrue(self.rodar(self.conta.redefinir("123456", "senhaNova123"))["ok"])

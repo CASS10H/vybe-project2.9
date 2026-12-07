@@ -291,10 +291,7 @@ class Conta:
             token = extrair_token_recuperacao(entrada)
             if not token:
                 raise ContaError("Cole o link do e-mail ou o código de 6 dígitos.")
-            campo = "token" if CODIGO_RECUPERACAO_RE.fullmatch(token) else "token_hash"
-            verificacao = await self._pedido("POST", "/auth/v1/verify",
-                                            corpo={"type": "recovery", campo: token})
-            sessao = sessao_da_resposta(verificacao)
+            sessao = await self._verificar_recuperacao(token)
             if not sessao:
                 raise ContaError("O link de recuperação expirou ou já foi usado. Peça outro.", 401)
         troca = await self._pedido("PUT", "/auth/v1/user", corpo={"password": senha},
@@ -305,6 +302,22 @@ class Conta:
             raise ContaError(self._mensagem(troca, "Não foi possível definir a nova senha."), 502)
         usuario = sessao.get("user") if isinstance(sessao.get("user"), dict) else {}
         return {"ok": True, "email": str(usuario.get("email") or self.email)}
+
+    async def _verificar_recuperacao(self, token: str) -> dict:
+        """Verifica o token do e-mail tentando os dois nomes de campo da Supabase.
+
+        O template "Reset Password" usa `{{ .ConfirmationURL }}` (manda `token`) ou
+        `{{ .TokenHash }}` (manda `token_hash`), e o app não tem como saber qual dos
+        dois gerou o link. O código de 6 dígitos só existe como `token`.
+        """
+        campos = ("token",) if CODIGO_RECUPERACAO_RE.fullmatch(token) else ("token", "token_hash")
+        for campo in campos:
+            resposta = await self._pedido("POST", "/auth/v1/verify",
+                                          corpo={"type": "recovery", campo: token})
+            sessao = sessao_da_resposta(resposta)
+            if sessao:
+                return sessao
+        return {}
 
     async def sair(self) -> dict:
         token = str(self._dados.get("access_token") or "")

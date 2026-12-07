@@ -211,12 +211,7 @@ class TikMusicAuth(context: Context) {
             val sessao = sessaoDoLink(link).ifBlank {
                 val token = extrairTokenRecuperacao(link)
                 if (token.isBlank()) return erro("Cole o link do e-mail ou o código de 6 dígitos.")
-                val campo = if (Regex("\\d{6}").matches(token)) "token" else "token_hash"
-                val verificacao = enviarCompleto(
-                    "POST", "$BASE_URL/auth/v1/verify",
-                    JSONObject().put("type", "recovery").put(campo, token).toString(), null,
-                    emptyMap(), seguir = false)
-                sessaoDaResposta(verificacao)
+                verificarRecuperacao(token)
                     ?: return erro("O link de recuperação expirou ou já foi usado. Peça outro.")
             }
             val troca = enviarCompleto(
@@ -320,6 +315,23 @@ class TikMusicAuth(context: Context) {
             if (corte <= 0 || par.substring(0, corte) != "access_token") continue
             val valor = java.net.URLDecoder.decode(par.substring(corte + 1), "UTF-8")
             if (valor.isNotBlank()) return valor
+        }
+        return null
+    }
+
+    /**
+     * Verifica o token do e-mail tentando os dois nomes de campo da Supabase: o template
+     * "Reset Password" manda `token` (ConfirmationURL) ou `token_hash` (TokenHash), e o app
+     * não tem como saber qual gerou o link. O código de 6 dígitos só existe como `token`.
+     */
+    private fun verificarRecuperacao(token: String): String? {
+        val campos = if (Regex("\\d{6}").matches(token)) listOf("token") else listOf("token", "token_hash")
+        for (campo in campos) {
+            val verificacao = enviarCompleto(
+                "POST", "$BASE_URL/auth/v1/verify",
+                JSONObject().put("type", "recovery").put(campo, token).toString(), null,
+                emptyMap(), seguir = false)
+            sessaoDaResposta(verificacao)?.let { return it }
         }
         return null
     }

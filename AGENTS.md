@@ -1221,3 +1221,19 @@ Agora o catálogo `public.member_tags` é editável pelo app. Doc:
   `git push "https://$(cat ~/.vybe-gh-token)@github.com/CASS10H/vybe-project2.9.git" main --tags`.
   Os tokens `$GITHUB_TOKEN`/`$OH_GIT_CREDENTIAL_ACCESS_TOKEN_GITHUB` desta sessão voltaram
   "Bad credentials"; o `~/.vybe-gh-token` tem admin no repo e é o que publica.
+
+## 1.0.10 — link de recuperação de senha em `token_hash` (code 91)
+- Sintoma: quem colava no app o link do e-mail (`…/auth/v1/verify?token=…&type=recovery`)
+  recebia "O link de recuperação expirou ou já foi usado" mesmo com o link novo.
+- Causa: `redefinir` escolhia o campo pelo **formato** do token
+  (`6 dígitos → token`, qualquer outra coisa → `token_hash`) e mandava o token do link
+  em `token_hash`. A Supabase compara `token_hash` com o SHA-256 do token, então recusava.
+  O teste antigo não pegava porque a Supabase falsa aceitava `token_hash or token`.
+- Correção: `_verificar_recuperacao` (PC) e `verificarRecuperacao` (Kotlin) tentam
+  `token` e, se não vier sessão, `token_hash`; o código de 6 dígitos continua só em
+  `token`. `SupabaseFalsa` ficou **estrita** (campo errado = 401) e ganhou
+  `test_redefinir_manda_o_token_do_link_no_campo_token` (regressão) e
+  `test_redefinir_com_link_que_usa_token_hash`. Suíte: **764 testes OK**.
+- O botão do e-mail continua caindo em `http://localhost:3000` (Site URL do projeto):
+  o conserto definitivo segue sendo no painel da Supabase — Site URL real, Redirect URLs
+  e `{{ .Token }}` no template "Reset Password". O app aceita link, `token_hash` e código.
