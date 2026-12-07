@@ -1070,3 +1070,53 @@ fundo preto desde o primeiro frame e, no Android 12+, splash do sistema com o í
   `uv python install 3.11`; o `.venv` de `/workspace` continua apontando para o Python do
   `uv` (3.11.18) e serve de `VYBE_BUILD_PYTHON`. Testes rodam no Python do sistema com
   `pip install fastapi uvicorn httpx yt-dlp==2026.10.26 TikTokLive==6.6.5 pyee==11.1.0 app/vendor/protobuf3-to-dict`.
+
+## Redesenho da tela de reprodução e da Home (1.0.7)
+
+Camada visual nova, isolada: `assets/bot-musica/css/vybe-redesign.css` (entra **depois** de
+`design-1-8-4.css` e `vybe-1-8-4-adapt.css`). Nada do CSS base foi reescrito; o novo arquivo
+só veste as classes que já existiam (`vfp-*`, `home-*`, `rail/mc`, `.tabs`, `.top`,
+`.vybe-mini-player`). Para mexer no visual, edite só esse arquivo.
+
+- Tokens próprios: `--vy-bg:#050706`, `--vy-glow`, `--vy-cover-r`. Tema claro tem bloco
+  `html[data-claro="1"]`; `data-anim="desligada"` e `prefers-reduced-motion` desligam animação.
+- Player: fundo em degradê verde (o `--c1/--c2` da capa saiu do fundo — deixava o topo
+  marrom), capa quadrada `min(100%, 42vh, 380px)` com raio 22 e halo verde atrás
+  (`.vfp-stage:before`), título `clamp(19px,5.6vw,26px)` com coração à direita, barra fina
+  de 6 px, 5 controles (aleatório/anterior/play/próxima/repetir) e as ações em pílula
+  (`Baixar | Fila de reprodução`, separadas por `.vfp-sep`).
+- Home: cabeçalho `.top` com avatar de marca, nome, `#con` e engrenagem; `#tab-fila:before`
+  é o brilho verde do topo; atalhos em `.home-grid` 2 colunas (`52px` de capa, play 22 px);
+  prateleiras com barra verde antes do `h2` (`#tab-fila .rec-head h2:before`).
+- Mini player ganhou barra de progresso (`#vmp-bar`, largura copiada de `#pbar` em
+  `progresso()`); o toque continua abrindo o player completo.
+
+### Aleatório e repetir (servidor)
+- `POST /api/modos {shuffle?, repeat_track?, repeat_playlist?}`: o painel manda só o campo
+  tocado; a resposta devolve os três modos. Fora de playlist não existe sequência para
+  repetir, então o modo fica em `Sessao.repeat_playlist` + `_ciclo`.
+- `Sessao._ciclo`: cada faixa que começa é anotada; no fim da fila, `Sessao.repor_fila(item)`
+  (extraído de `loop_player` para poder testar) decide o que volta:
+  `repeat_track` → a mesma faixa na frente; playlist aberta → a cópia de
+  `playlist_repeat_tracks`; senão, `repeat_playlist` → recomeça a rodada de `_ciclo`.
+- `pintarModosPlayer(s)` pinta os dois botões a partir do estado (não do clique), então o
+  que vale é sempre o que o servidor confirmou.
+
+### Conferir o visual sem aparelho
+O painel é mobile-first; no navegador do desktop ele abre em 2 colunas. Para ver como fica
+no celular, sirva um HTML de teste **na mesma origem** do painel (iframe só é acessível
+por JS se a origem for a mesma) com dois iframes (412×915 e 360×640), proxe `/api/*` para a
+porta do servidor e clique no `#vybe-mini-player` por script para abrir o player. Foi assim
+que o player e a Home foram validados nesta versão (medidas de `getBoundingClientRect` no
+`figcaption` ajudam a achar o que estoura).
+
+### Verificação
+- Suíte: **699 testes OK** (`cd app/src/main/python && python3 -m unittest discover -s tests -p "test_*.py"`).
+  Novo: `tests/test_redesign_110.py` (ordem do CSS, markup do player/cabeçalho, ligação dos
+  botões com `/api/modos`, `repor_fila` e o endpoint com `Sessao` de verdade).
+- `version.json` → 1.0.7 / 88. Build:
+  `VYBE_BUILD_PYTHON=/workspace/.venv/bin/python ./gradlew assembleRelease --no-daemon`
+  → `app/build/outputs/apk/release/VYBE-release.apk` (48.361.944 B,
+  sha256 `1d88075b…5f278c`, `versionCode 88`), cópia em `/workspace/public/APKs/VYBE-1.0.7.apk`
+  (+ `.sha256`). Os pins de versão em `tests/test_design_40.py` e `tests/test_redesign_213.py`
+  acompanham o `version.json`.

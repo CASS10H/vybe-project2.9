@@ -179,6 +179,19 @@ async function loadFavs() {
   $$('[data-favid]').forEach(b => b.classList.toggle('on', favs.has(b.dataset.favid)));
 }
 
+// Aleatório e repetir valem para a fila inteira (o servidor guarda em /api/modos).
+function pintarModosPlayer(s) {
+  const sh = $('#vfp-shuffle'), rp = $('#vfp-repeat');
+  if (sh) { sh.classList.toggle('on', !!s.shuffle); sh.setAttribute('aria-pressed', String(!!s.shuffle)); }
+  if (!rp) return;
+  const modo = s.repeat_track ? 'one' : s.repeat_playlist ? 'all' : 'off';
+  rp.dataset.modo = modo;
+  rp.classList.toggle('on', modo !== 'off');
+  rp.setAttribute('aria-pressed', String(modo !== 'off'));
+  rp.innerHTML = ic(modo === 'one' ? 'repeat-one' : 'repeat');
+  rp.setAttribute('aria-label', modo === 'one' ? 'Repetindo esta música' : modo === 'all' ? 'Repetindo a fila' : 'Repetir desativado');
+}
+
 function renderPlayer(s) {
   const a = s.atual, pl = $('#player');
   pl.classList.toggle('idle', !a);
@@ -207,7 +220,8 @@ function renderPlayer(s) {
   $('#vybe-mini-player').style.display = a ? 'flex' : 'none';
   document.body.classList.toggle('tem-player', !!a);
   $('#bdl').dataset.dl = a ? a.id : ''; $('#bdl').disabled = !a; dlPintar(a ? a.id : '');
-  if (!a) { $('#pbar').style.width = '0'; $('#tcur').textContent = '0:00'; $('#tdur').textContent = '--:--'; }
+  if (!a) { $('#pbar').style.width = '0'; $('#vmp-bar').style.width = '0'; $('#tcur').textContent = '0:00'; $('#tdur').textContent = '--:--'; }
+  pintarModosPlayer(s);
   // A área Social mostra a faixa atual no card de publicação (js/social.js).
   if (typeof socComposePintar === 'function') socComposePintar();
 }
@@ -302,7 +316,7 @@ function progresso() {
   const d = isFinite(au.duration) && au.duration > 0 ? au.duration : a.duracao, c = au.currentTime || 0;
   $('#tcur').textContent = fmt(c) || '0:00'; $('#tdur').textContent = fmt(d) || '--:--';
   $('#pbar').style.width = d ? Math.min(100, c / d * 100) + '%' : '0';
-  $('#vfp-current').textContent = $('#tcur').textContent; $('#vfp-duration').textContent = $('#tdur').textContent; $('#vfp-bar').style.width = $('#pbar').style.width; $('#vfp-seek').setAttribute('aria-valuenow', String(d ? Math.round(c / d * 100) : 0));
+  $('#vfp-current').textContent = $('#tcur').textContent; $('#vfp-duration').textContent = $('#tdur').textContent; $('#vfp-bar').style.width = $('#pbar').style.width; $('#vmp-bar').style.width = $('#pbar').style.width; $('#vfp-seek').setAttribute('aria-valuenow', String(d ? Math.round(c / d * 100) : 0));
   const agora = Date.now();   // avisa o servidor a posição (para o overlay), no máx. a cada 2s
   if (agora - (progresso.t || 0) > 2000 && !au.paused) {
     progresso.t = agora;
@@ -1508,6 +1522,19 @@ $('#pl_spotify_form').addEventListener('submit', e => { e.preventDefault(); impo
 $('#pl_spotify_cancel').addEventListener('click', () => { $('#pl_spotify_form').classList.add('hide'); $('#pl_spotify_link').value = ''; });
 $('#vfp-prev').addEventListener('click',()=>api('/api/anterior',{}));
 $('#vfp-next').addEventListener('click',()=>api('/api/pular',{}));
+$('#vfp-shuffle').addEventListener('click', async () => {
+  const on = !(S && S.shuffle);
+  try { await api('/api/modos', {shuffle: on}); } catch (e) { toast('Não foi possível mudar o aleatório', 'warn'); return; }
+  toast(on ? 'Aleatório ativado' : 'Aleatório desativado');
+  await sincronizar().catch(() => {});
+});
+$('#vfp-repeat').addEventListener('click', async () => {
+  const modo = S && S.repeat_track ? 'off' : S && S.repeat_playlist ? 'one' : 'all';
+  try { await api('/api/modos', {repeat_track: modo === 'one', repeat_playlist: modo === 'all'}); }
+  catch (e) { toast('Não foi possível mudar a repetição', 'warn'); return; }
+  toast(modo === 'off' ? 'Repetição desativada' : modo === 'all' ? 'Repetindo a fila' : 'Repetindo esta música');
+  await sincronizar().catch(() => {});
+});
 $('#vfp-queue').addEventListener('click',()=>abrirFilaTray());
 // Busca direta na faixa: usa a duração real do áudio quando disponível.
 const seekTrack = $('#vfp-seek');
@@ -1938,6 +1965,7 @@ $('#downloads-limpar-lixo')?.addEventListener('click',limparRestosDownloads);
 $('#ftray-retentar')?.addEventListener('click',()=>retentarFalhas());
 $('#ftray-descartar')?.addEventListener('click',descartarFalhas);$('#downloads-more')?.addEventListener('click',()=>{dlMostrados+=DL_PAGINA;dlRender();});$('#downloads-delete-all')?.addEventListener('click',apagarTodosDownloads);
 $('#open-downloads')?.addEventListener('click',()=>document.querySelector('[data-tab="downloads"]')?.click());
+$('.top-gear')?.addEventListener('click',()=>navigateTab('cfg'));
 $('#auto-download')?.addEventListener('change',e=>{autoDownload=e.target.checked;localStorage.setItem('tm_auto_download',autoDownload?'1':'0');toast(autoDownload?'Download automático ativado':'Download automático desativado');if(autoDownload&&S?.atual)setTimeout(()=>baixarAutomatico(S.atual),150);});
 $('#spotdl-auto')?.addEventListener('change',e=>{spotdlAuto=e.target.checked;localStorage.setItem('tm_spotdl_auto',spotdlAuto?'1':'0');toast(spotdlAuto?'Downloads vão preferir o serviço SpotDL quando configurado':'Downloads usam o Spotify + YouTube do próprio app');});
 $('#live-mode')?.addEventListener('change',e=>{liveMode=e.target.checked;localStorage.setItem('tm_live_mode',liveMode?'1':'0');applyLiveMode();toast(liveMode?'Ferramentas de live ativadas':'Ferramentas de live ocultadas');});

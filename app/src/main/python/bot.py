@@ -906,6 +906,7 @@ class Sessao:
         self.playlist_repeat_tracks = []
         self.playlist_repeat_id = None
         self.active_playlist_id = None
+        self._ciclo = []               # tocadas desta rodada: "repetir tudo" da fila
         self.nao_tocadas = []          # o que falhou ao tocar, para tentar de novo
         for r in db.execute(
                 "SELECT f.id,f.titulo,f.artista,f.duracao,b.ultima FROM biblioteca b JOIN faixas f ON f.id=b.vid "
@@ -1402,6 +1403,27 @@ class Sessao:
 
         bg(_aquecer())
 
+    def repor_fila(self, item):
+        """Modos de repetição no fim da faixa: recoloca o que deve voltar na fila."""
+        if self.repeat_track:
+            self.fila.insert(0, dict(item))
+            return True
+        if self.repeat_playlist and item.get("playlist_id") and item.get("playlist_id") == self.playlist_repeat_id:
+            if not any(x.get("playlist_id") == self.playlist_repeat_id for x in self.fila):
+                repetir = [dict(x) for x in self.playlist_repeat_tracks]
+                if self.shuffle:
+                    random.shuffle(repetir)
+                self.fila.extend(repetir)
+            return True
+        if self.repeat_playlist and self._ciclo:
+            # "Repetir tudo" numa fila comum: recomeça a rodada que acabou de tocar.
+            repetir, self._ciclo = self._ciclo, []
+            if self.shuffle:
+                random.shuffle(repetir)
+            self.fila.extend(repetir)
+            return True
+        return False
+
     async def loop_player(self):
         ultimo = None
         while True:
@@ -1459,6 +1481,7 @@ class Sessao:
                     self.atual = None
                     continue
                 self.historico.appendleft({**item, "quando": time.time()})
+                self._ciclo.append({k: v for k, v in item.items() if not k.startswith("_")})
                 ouvidos = int(self.pos or 0) or int(self.pos_dur or item.get("duracao") or 0)
                 if ouvidos >= 20:
                     # Faixa pulada nos primeiros segundos não conta como escuta.
@@ -1476,14 +1499,7 @@ class Sessao:
                     continue
                 # Modos da playlist são aplicados sobre uma cópia da sequência;
                 # a ordem persistida no banco nunca é alterada.
-                if self.repeat_track:
-                    self.fila.insert(0, dict(item))
-                elif self.repeat_playlist and item.get("playlist_id") and item.get("playlist_id") == self.playlist_repeat_id:
-                    if not any(x.get("playlist_id") == self.playlist_repeat_id for x in self.fila):
-                        repetir = [dict(x) for x in self.playlist_repeat_tracks]
-                        if self.shuffle:
-                            random.shuffle(repetir)
-                        self.fila.extend(repetir)
+                self.repor_fila(item)
             else:
                 motivo = "modo offline" if self.offline_mode else "não foi possível baixar"
                 self.registrar_falha(item, motivo)
@@ -2954,6 +2970,29 @@ async def api_playlist_modes(req: Request):
         s.playlist_repeat_id=None
         s.playlist_repeat_tracks=[]
     return {"ok":True,"shuffle":s.shuffle,"repeat_playlist":s.repeat_playlist,"repeat_track":s.repeat_track}
+
+@app.post("/api/modos")
+async def api_modos(req: Request):
+    """Aleatório e repetir do player quando não há playlist em foco.
+
+    Fora de uma playlist os modos valem para a fila inteira: ligar o aleatório
+    embaralha o que ainda vai tocar, e "repetir tudo" recomeça a rodada no fim.
+    """
+    s = auth(req)
+    d = await req.json()
+    embaralhar = bool(d.get("shuffle", s.shuffle)) and not s.shuffle
+    s.shuffle = bool(d.get("shuffle", s.shuffle))
+    s.repeat_playlist = bool(d.get("repeat_playlist", s.repeat_playlist))
+    s.repeat_track = bool(d.get("repeat_track", s.repeat_track))
+    if embaralhar:
+        random.shuffle(s.fila)
+    if not s.repeat_playlist:
+        s.playlist_repeat_id = None
+        s.playlist_repeat_tracks = []
+    s.salvar_player(forcar=True)
+    return {"ok": True, "shuffle": s.shuffle, "repeat_playlist": s.repeat_playlist,
+            "repeat_track": s.repeat_track, "fila": len(s.fila)}
+
 
 @app.post("/api/tocar")
 async def api_tocar(req: Request):
