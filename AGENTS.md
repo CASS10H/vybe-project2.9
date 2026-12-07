@@ -1170,3 +1170,6 @@ o app bloqueia até a versão instalada atender. Docs: `docs/VYBE-ATUALIZACAO-OB
 - **Publicação**: a release 1.0.8 sai **sem** bloquear ninguém (`minima` ausente/0). Para
   forçar, rodar de novo o `publicar.py` com `--minima-code 89 --mensagem-obrigatoria "..."`;
   isso regrava e reenvia o `versoes.json` do canal.
+  Publicada em 07/12/2026 (release id `471754386`, commit `cbce0d6` na `main`, tag `v1.0.8`).
+  Conferido: `releases/latest/download/versoes.json` devolve `atual: 1.0.8`, `minima: 0` e o
+  APK responde 200 com 48.378.324 B. `/workspace/public/index.html` atualizado para a 1.0.8.
