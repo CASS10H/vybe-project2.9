@@ -922,6 +922,15 @@
   `versoes.json` (1.0 a 1.0.4); tag `v1.0.4` também em `CASS10H/bot-musica-android`
   (commit `2bff48f`). Conferido: `releases/latest/download/versoes.json` devolve 1.0.4/85
   e a URL do APK responde 200 com 48.312.966 B.
+- **PAT guardado na máquina** (pedido do usuário, 07/12/2026): fine-grained, dono
+  `CASS10H`, com *Contents: read and write* em `CASS10H/Vybe-project` e
+  `CASS10H/vybe-project2.9` (o antigo `bot-musica-android` foi renomeado; a URL antiga
+  redireciona). Fica em `~/.vybe-gh-token` (modo 600, fora do repositório e fora de
+  `/workspace/public`), nunca em `version.json`, `.git/config`, `/tmp/download` nem em
+  qualquer pasta servida. Uso:
+  `PAT=$(cat ~/.vybe-gh-token) GITHUB_TOKEN="$PAT" python3 ferramentas/publicar.py …` e,
+  para o push, `git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PAT" | base64 -w0)" push origin main`.
+  Se o arquivo não existir (ambiente novo), pedir o PAT de novo; não versionar.
 - O `GITHUB_TOKEN` da sessão não tem escrita (403 em `POST /releases` e em `git push`);
   publicar exige PAT fine-grained com *Contents: read and write*:
   `GITHUB_TOKEN=<pat> python3 ferramentas/publicar.py --repo CASS10H/Vybe-project --versao 1.0.4 --code 85 --enviar --notas ...`
