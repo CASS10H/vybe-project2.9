@@ -1270,3 +1270,10 @@ Agora o catálogo `public.member_tags` é editável pelo app. Doc:
   3.11. Conferir sintaxe com o Python de build, não com o 3.13 do sistema.
 - `ferramentas/publicar.py`: `REPO` padrão agora é `CASS10H/Vybe-project` (o repo que o app
   consulta); antes o padrão era o repo de código e a release ficava invisível.
+
+## 1.1.1 publicado (release no ar)
+- `origin` agora é `CASS10H/vybe-project2.9` (o antigo `bot-musica-android` não existe mais para o token).
+- `git push` com PAT: o helper do sistema sobrescreve a credencial; usar
+  `git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=$TOKEN"; }; f' push origin main`.
+- Release v1.1.1 em `CASS10H/Vybe-project` com APK + `.sha256` + `versoes.json`; manifesto
+  `releases/latest/download/versoes.json` confirma atual 1.1.1 / code 93.
