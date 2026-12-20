@@ -34,8 +34,11 @@ def _token(papel: str = "admin", uid: str = "") -> str:
     """JWT de mentira: só o payload é lido (`eh_admin`)."""
     def b64(dados):
         return base64.urlsafe_b64encode(json.dumps(dados).encode()).decode().rstrip("=")
-    return f"{b64({'alg': 'none'})}.{b64({'sub': uid or str(uuid.uuid4()),
-                                        'app_metadata': {'role': papel}})}.assinatura"
+    # Montado fora do f-string: aspas iguais dentro de {} só valem a partir do 3.12,
+    # e o app roda em 3.11 (Chaquopy).
+    cabecalho = b64({"alg": "none"})
+    corpo = b64({"sub": uid or str(uuid.uuid4()), "app_metadata": {"role": papel}})
+    return f"{cabecalho}.{corpo}.assinatura"
 
 
 class Nuvem:

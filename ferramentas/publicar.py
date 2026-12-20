@@ -20,7 +20,9 @@ from pathlib import Path
 
 import httpx
 
-REPO = "CASS10H/bot-musica-android"
+# Releases vão para o repo que o app consulta (atualizacoes.py: REPO_RELEASES);
+# publicar no repo de código deixava a atualização invisível para quem já tem o app.
+REPO = "CASS10H/Vybe-project"
 VERSAO_JSON = Path(__file__).resolve().parent.parent / "version.json"
 API = "https://api.github.com"
 CABECALHOS = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}

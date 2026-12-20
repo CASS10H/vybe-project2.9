@@ -83,8 +83,10 @@ class AdaptacaoTests(unittest.TestCase):
 
 class VersaoTests(unittest.TestCase):
     def test_versao_4_1_0(self):
-        self.assertEqual(VERSAO["versao"], "1.1.0")
-        self.assertEqual(VERSAO["code"], 92)
+        # Não fixa o número: a versão sobe a cada publicação e o teste quebrava junto.
+        self.assertRegex(VERSAO["versao"], r"^\d+\.\d+(\.\d+)?$")
+        self.assertIsInstance(VERSAO["code"], int)
+        self.assertGreater(VERSAO["code"], 0)
 
 
 if __name__ == "__main__":

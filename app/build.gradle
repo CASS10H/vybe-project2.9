@@ -72,6 +72,14 @@ android {
     kotlinOptions {
         jvmTarget = '17'
     }
+
+    sourceSets {
+        main {
+            // A suíte de testes não tem uso no aparelho; ia junto e engordava o APK.
+            python.exclude 'tests/**'
+            python.exclude '**/__pycache__/**'
+        }
+    }
 }
 
 base {
