@@ -63,7 +63,7 @@ class PreferenciasTests(_ComCliente):
         r = self.cliente.get("/api/recomendacoes/preferencias")
         self.assertEqual(r.status_code, 200)
         dados = r.json()
-        self.assertEqual(dados["modo"], "equilibrado")
+        self.assertEqual(dados["modo"], "automatico")
         self.assertEqual(dados["diversidade"], "media")
         self.assertTrue(dados["incluir_descobertas"])
         self.assertEqual(dados["banidos"], [])
@@ -161,6 +161,7 @@ class RecomendacoesTests(_ComCliente):
         r = self.cliente.get("/api/recomendacoes")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()[0]["motivo"], "Popular no VYBE")
+        self.assertTrue(r.json()[0]["cold_start"], "a UI deve oferecer a escolha de artistas-semente")
 
 
 class DescobertasTests(_ComCliente):

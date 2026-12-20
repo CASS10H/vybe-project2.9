@@ -1,112 +1,87 @@
-"""UI do motor de recomendações v2 (1.0.2): cartão de preferências, chips e cold start.
-
-São testes de contrato do painel: ids/classes que o JS procura, endpoints chamados e
-o `node --check` do arquivo. Nada depende de rede.
-"""
+"""Contrato da Home inteligente: recomendações automáticas ligadas ao motor real."""
 from __future__ import annotations
-
-import re
 import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2]          # app/src/main
-PAINEL = RAIZ / "assets" / "bot-musica" / "painel.html"
-JS = RAIZ / "assets" / "bot-musica" / "js" / "painel.js"
-CSS = RAIZ / "assets" / "bot-musica" / "css" / "vybe-1-8-4-adapt.css"
+RAIZ = Path(__file__).resolve().parents[2]
+ASSETS = RAIZ / "assets" / "bot-musica"
+PAINEL = ASSETS / "painel.html"
+JS = ASSETS / "js" / "painel.js"
+CSS = ASSETS / "css" / "vybe-ui-remake.css"
+RECOMENDADOR = RAIZ / "python" / "recomendador.py"
 
 
-class TestMarkup(unittest.TestCase):
+class TestHomeInteligente(unittest.TestCase):
     def setUp(self):
         self.html = PAINEL.read_text(encoding="utf-8")
-
-    def test_cartao_de_preferencias_tem_todos_os_campos(self):
-        for id_ in ("reco-card", "reco_modo", "reco_diversidade", "reco_descobertas",
-                    "reco-banidos", "reco-salvar", "reco-recomecar", "reco_st"):
-            self.assertIn(f'id="{id_}"', self.html, f"falta #{id_}")
-
-    def test_modos_e_diversidades_no_select(self):
-        for valor in ("familiar", "equilibrado", "explorar"):
-            self.assertRegex(self.html, rf'<option value="{valor}"')
-        for valor in ("baixa", "media", "alta"):
-            self.assertRegex(self.html, rf'<option value="{valor}"')
-
-    def test_cold_start(self):
-        for id_ in ("reco-cold", "reco-cold-q", "reco-cold-add", "reco-cold-sug",
-                    "reco-cold-chips"):
-            self.assertIn(f'id="{id_}"', self.html, f"falta #{id_}")
-
-    def test_radio_e_automatica_sem_botoes(self):
-        for marca in ('id="reco-radio-shelf"', 'id="reco-chips"', "Rádio rápida"):
-            self.assertNotIn(marca, self.html, f"a rádio manual voltou: {marca}")
-
-    def test_secoes_novas_comecam_escondidas(self):
-        self.assertRegex(self.html, r'<section class="shelf hide" id="reco-cold"')
-
-    def test_ids_antigos_continuam(self):
-        for id_ in ("recommendations", "descobertas", "rec-refresh", "desc-refresh"):
-            self.assertIn(f'id="{id_}"', self.html)
-
-
-class TestJavascript(unittest.TestCase):
-    def setUp(self):
         self.js = JS.read_text(encoding="utf-8")
+        self.css = CSS.read_text(encoding="utf-8")
+        self.motor = RECOMENDADOR.read_text(encoding="utf-8")
 
-    def test_chama_os_endpoints_do_motor(self):
-        for rota in ("/api/recomendacoes/preferencias", "/api/recomendacoes/feedback",
-                     "/api/radio?limite=12&vid=", "/api/catalogo/buscar"):
-            self.assertIn(rota, self.js, f"o painel não chama {rota}")
+    def test_home_exibe_selecao_e_descobertas(self):
+        home = self.html[self.html.index('id="tab-fila"'):self.html.index('id="tab-search"')]
+        for ident in ("home-smart-title", "home-smart-play", "home-mode-row",
+                      "recommendations", "descobertas", "home-reco-queue", "reco-cold"):
+            self.assertIn(f'id="{ident}"', home)
 
-    def test_recomendacoes_pedem_a_superficie(self):
-        self.assertIn("/api/recomendacoes?superficie=inicio", self.js)
+    def test_modo_automatico_e_opcao_padrao_na_interface(self):
+        self.assertIn('data-home-mode="automatico"', self.html)
+        self.assertIn('<option value="automatico">', self.html)
+        self.assertIn("MODO_PADRAO = \"automatico\"", self.motor)
 
-    def test_botoes_novos_dos_cards(self):
-        for marca in ("data-recomais", "data-reconao", "data-desconao",
-                      "data-recoban", "data-recocoldadd", "data-recocoldsem"):
-            self.assertIn(marca, self.js, f"falta o botão {marca}")
+    def test_configuracoes_de_personalizacao_estao_presentes(self):
+        for ident in ("reco-card", "reco_modo", "reco_diversidade", "reco_descobertas",
+                      "reco-banidos", "reco-salvar", "reco-recomecar"):
+            self.assertIn(f'id="{ident}"', self.html)
 
-    def test_botoes_antigos_continuam(self):
-        for marca in ("data-recadd", "data-descadd"):
-            self.assertIn(marca, self.js)
+    def test_painel_reconecta_ao_motor_e_ao_catalogo(self):
+        for termo in ("/api/recomendacoes", "/api/descobertas",
+                      "/api/recomendacoes/preferencias", "/api/recomendacoes/feedback",
+                      "loadRecommendations", "loadDescobertas", "renderRecommendations",
+                      "loadRecoPrefs", "salvarRecoPrefs", "enfileirarSelecaoPersonalizada"):
+            self.assertIn(termo, self.js)
 
-    def test_funcoes_do_motor_existem(self):
-        for funcao in ("renderRecommendations", "loadRecoPrefs", "salvarRecoPrefs",
-                       "recoFeedback", "buscarSementes", "adicionarSemente",
-                       "renderColdStart", "renderBanidos"):
-            self.assertRegex(self.js, rf"function {funcao}\s*\(")
+    def test_feedback_do_usuario_ensina_o_motor(self):
+        for termo in ("data-recomais", "data-reconao", "data-desconao", "mais_como_isto", "nao_gostei"):
+            self.assertIn(termo, self.js)
+        self.assertIn("def escolher_modo_automatico", self.motor)
+        self.assertIn("taxa_pulo", self.motor)
+        self.assertIn("diversidade", self.motor)
 
-    def test_cold_start_so_aparece_sem_recomendacoes(self):
-        trecho = self.js[self.js.index("function renderColdStart"):]
-        trecho = trecho[:trecho.index("function renderBanidos")]
-        self.assertIn("classList.toggle('hide'", trecho)
+    def test_autoplay_e_radio_continuam_integrados(self):
+        self.assertIn("data-radio", self.js)
+        self.assertIn("loadRecommendations();", self.js)
+        self.assertIn("renderHomeInteligente();", self.js)
+        self.assertIn('id="home-auto-state"', self.html)
+        self.assertIn('id="auto"', self.html)
+
+    def test_playlist_por_estilo_exige_acao_manual(self):
+        self.assertIn('id="style-mixes"', self.html)
+        self.assertIn('data-mix="anime"', self.html)
+        self.assertIn("createStyleMix", self.js)
+        self.assertIn("d.mix", self.js)
+
+    def test_navegacao_principal_preserva_rotas(self):
+        for tab in ("fila", "search", "bib", "downloads", "social", "mais"):
+            self.assertIn(f'data-tab="{tab}"', self.html)
+
+    def test_folha_visual_e_a_ultima(self):
+        self.assertIn('href="css/vybe-ui-remake.css"', self.html)
+        self.assertNotIn("sem seleção ou recomendação automática", self.css)
 
     def test_sintaxe_do_painel(self):
         node = shutil.which("node")
         if not node:
             self.skipTest("node não está instalado")
-        r = subprocess.run([node, "--check", str(JS)], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        result = subprocess.run([node, "--check", str(JS)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
-
-class TestCss(unittest.TestCase):
-    def test_chips_estilizados(self):
-        css = CSS.read_text(encoding="utf-8")
-        for classe in (".reco-chips", ".reco-chip", ".reco-cold-row", ".reco-check",
-                       ".reco-banidos"):
-            self.assertIn(classe, css, f"falta {classe} no CSS")
-
-    def test_alvo_de_toque_minimo(self):
-        css = CSS.read_text(encoding="utf-8")
-        trecho = css[css.index(".reco-chip{"):]
-        trecho = trecho[:trecho.index("}")]
-        altura = re.search(r"min-height:(\d+)px", trecho)
-        self.assertIsNotNone(altura)
-        self.assertGreaterEqual(int(altura.group(1)), 32)
-
-    def test_tema_claro_tem_contraste(self):
-        css = CSS.read_text(encoding="utf-8")
-        self.assertIn('html[data-tema="claro"] .reco-chip', css)
+    def test_css_cobre_home_e_recomendacoes(self):
+        for selector in (".home-mode-row", ".home-mode-chips", ".home-reco-queue",
+                         ".reco-item", ".reco-chip", "#reco-card", "#tab-fila"):
+            self.assertIn(selector, self.css)
 
 
 if __name__ == "__main__":

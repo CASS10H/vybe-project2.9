@@ -1,4 +1,4 @@
-"""2.2: o painel ganhou rádio, "não gostei", tops e a área de dados (LGPD).
+"""2.2: rádio manual, tops e área de dados (LGPD); controles de recomendação foram removidos.
 
 Os testes rodam a função real no Node quando ele existe; o resto é conferência
 estrutural de HTML/JS/CSS, que pega id trocado ou botão sem listener.
@@ -40,19 +40,19 @@ def _corpo(funcao: str) -> str:
 
 
 class BotoesTests(unittest.TestCase):
-    def test_card_da_biblioteca_tem_radio_e_nao_gostei(self):
+    def test_card_da_biblioteca_preserva_radio_manual_sem_feedback_de_recomendacao(self):
         corpo = _corpo("cardLib")
 
         self.assertIn("data-radio=", corpo)
-        self.assertIn("data-naogostei=", corpo)
+        self.assertNotIn("data-naogostei=", corpo)
 
-    def test_handlers_estao_ligados_aos_botoes(self):
+    def test_handler_da_radio_manual_permanece_sem_feedback_automatico(self):
         js = _js()
 
         self.assertIn("d.radio !== undefined", js)
-        self.assertIn("d.naogostei !== undefined", js)
         self.assertIn("await iniciarRadio(+d.radio)", js)
-        self.assertIn("/feedback', {gostei: false}", js)
+        self.assertNotIn("d.naogostei", js)
+        self.assertNotIn("/feedback', {gostei: false}", js)
 
 
 class AreaDeDadosTests(unittest.TestCase):
@@ -87,7 +87,7 @@ class CSSTests(unittest.TestCase):
     def test_classes_novas_estao_no_css(self):
         css = PAINEL_CSS.read_text(encoding="utf-8")
 
-        for classe in (".stats-tops", ".stats-top", ".mc.off", ".naogostei"):
+        for classe in (".stats-tops", ".stats-top"):
             self.assertIn(classe, css)
 
 

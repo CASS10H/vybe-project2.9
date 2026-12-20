@@ -40,3 +40,12 @@ def start(data_dir, porta=8000):
     _config_spotdl(data_dir)
     import bot
     bot.android_start()
+
+
+def stop():
+    """Pede o encerramento do backend, sem importar bot antes da inicialização."""
+    import sys
+    modulo = sys.modules.get("bot")
+    if modulo is None:
+        return False
+    return modulo.android_stop()

@@ -3,6 +3,7 @@
 O diagnóstico saiu do menu "Mais" e passou a abrir com cinco toques na versão instalada.
 """
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -78,7 +79,10 @@ class SistemaEnxutoTest(unittest.TestCase):
     def test_sem_textao_no_topo(self):
         inicio = HTML.index('id="tab-sis"')
         hero = HTML[inicio:HTML.index('id="update-card"', inicio)]
-        self.assertNotIn("<p", hero)
+        # O remake padronizou overline + título + uma linha de apoio nas sete telas;
+        # o que não pode voltar é o parágrafo longo que empurrava o conteúdo para baixo.
+        for texto in re.findall(r"<p[^>]*>(.*?)</p>", hero, re.S):
+            self.assertLess(len(texto.strip()), 140, texto.strip()[:80])
 
     def test_diagnostico_fora_do_menu(self):
         self.assertNotIn('id="bdiag"', HTML)

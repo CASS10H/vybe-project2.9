@@ -56,9 +56,9 @@ PESOS = {
     "add_playlist": 1.4,  # guardar na playlist é intenção explícita
 }
 
-MODOS = ("familiar", "equilibrado", "explorar")
+MODOS = ("automatico", "familiar", "equilibrado", "explorar")
 DIVERSIDADES = ("baixa", "media", "alta")
-MODO_PADRAO = "equilibrado"
+MODO_PADRAO = "automatico"
 DIVERSIDADE_PADRAO = "media"
 
 # Pesos por modo. Em todos eles a popularidade pesa mais que a novidade para que a
@@ -88,7 +88,7 @@ _DIVERSIDADE = {
     "alta": {"lambda": 0.52, "artista": 1, "genero": 1, "album": 1},
 }
 
-PESOS_RANKING = PESOS_MODO[MODO_PADRAO]
+PESOS_RANKING = PESOS_MODO["equilibrado"]
 
 _PARADAS = {
     "the", "a", "o", "e", "de", "da", "do", "das", "dos", "feat", "ft", "official",
@@ -539,6 +539,53 @@ def contexto(conn: sqlite3.Connection, uid: int, agora: float | None = None) -> 
             "generos": dict(generos), "genero_dominante": dominante}
 
 
+def escolher_modo_automatico(conn: sqlite3.Connection, uid: int,
+                             agora: float | None = None) -> str:
+    """Adapta familiaridade/descoberta aos hábitos recentes sem exigir ajustes manuais.
+
+    Usa apenas eventos locais da conta. Com pouco histórico mantém o equilíbrio;
+    pulos rápidos puxam para familiaridade; escuta distribuída entre artistas abre
+    espaço para novidades; escuta muito concentrada volta a privilegiar afinidade.
+    """
+    agora = time.time() if agora is None else agora
+    if not _tem(conn, "eventos"):
+        return "equilibrado"
+    corte = agora - 21 * 86400
+    try:
+        linhas = list(conn.execute(
+            "SELECT e.tipo, e.valor, f.artista FROM eventos e "
+            "LEFT JOIN faixas f ON f.id=e.vid "
+            "WHERE e.uid=? AND e.ts>=? AND e.tipo IN ('play','fim','pulou','favor') "
+            "ORDER BY e.ts DESC LIMIT 500", (int(uid), corte)))
+    except sqlite3.Error:
+        return "equilibrado"
+
+    plays = [r for r in linhas if r["tipo"] == "play"]
+    if len(plays) < 6:
+        return "equilibrado"
+
+    artistas = {_artista_base(r["artista"] or "") for r in plays}
+    artistas.discard("")
+    diversidade = len(artistas) / max(1, len(plays))
+    pulos_rapidos = sum(1 for r in linhas
+                        if r["tipo"] == "pulou" and float(r["valor"] or 0) >= 0.4)
+    conclusoes = sum(1 for r in linhas if r["tipo"] == "fim")
+    favoritos = sum(1 for r in linhas if r["tipo"] == "favor")
+    taxa_pulo = pulos_rapidos / max(1, len(plays) + pulos_rapidos)
+    taxa_conclusao = conclusoes / max(1, len(plays))
+
+    # A seleção é deliberadamente conservadora: só muda quando há sinais claros.
+    if taxa_pulo >= 0.32:
+        return "familiar"
+    if len(plays) >= 12 and diversidade >= 0.68 and taxa_pulo <= 0.18:
+        return "explorar"
+    if diversidade <= 0.32 or favoritos >= max(3, int(len(plays) * 0.25)):
+        return "familiar"
+    if len(plays) >= 16 and taxa_conclusao >= 0.70 and diversidade >= 0.48:
+        return "explorar"
+    return "equilibrado"
+
+
 def transicoes(conn: sqlite3.Connection, uid: int, agora: float | None = None,
                janela_min: float = 40.0) -> dict[tuple[str, str], float]:
     """Depois desta, aquela: pares consecutivos na mesma sessão, com decaimento."""
@@ -629,7 +676,7 @@ def perfil_gosto(conn: sqlite3.Connection, uid: int, agora: float | None = None)
 def _motivo(item: dict, componentes: dict[str, float], vizinho: str | None,
             genero: str = "", pesos: dict[str, float] | None = None) -> str:
     """Explica a sugestão pelo componente que mais pesou (é o que o usuário entende)."""
-    pesos = pesos or PESOS_MODO[MODO_PADRAO]
+    pesos = pesos or PESOS_MODO["equilibrado"]
     if item.get("favorita") and componentes.get("afinidade", 0.0) >= 0.5:
         return "Favorita sua"
     if componentes.get("afinidade", 0.0) >= 0.75 and int(item.get("tocadas") or 0) >= 3:
@@ -746,14 +793,16 @@ def recomendar(conn: sqlite3.Connection, uid: int, limite: int = 16,
     """
     agora = time.time() if agora is None else agora
     prefs = preferencias(conn, uid)
-    modo = modo if modo in MODOS else prefs["modo"]
+    modo_pedido = modo if modo in MODOS else prefs["modo"]
+    modo_efetivo = (escolher_modo_automatico(conn, uid, agora)
+                    if modo_pedido == "automatico" else modo_pedido)
     diversidade = diversidade if diversidade in DIVERSIDADES else prefs["diversidade"]
-    pesos = PESOS_MODO[modo]
+    pesos = PESOS_MODO[modo_efetivo]
 
     excluidos = {str(x) for x in excluir}
     ctx = contexto(conn, uid, agora)
     chave_cache = (int(uid), int(limite), tuple(sorted(excluidos)), bool(diversificar),
-                   modo, diversidade, tuple(ctx["recentes"][:3]))
+                   modo_pedido, modo_efetivo, diversidade, tuple(ctx["recentes"][:3]))
     if usar_cache:
         guardado = _cache.get(int(uid))
         if guardado and agora - guardado[0] < CACHE_SEG and guardado[1].get("chave") == chave_cache:
@@ -900,6 +949,8 @@ def recomendar(conn: sqlite3.Connection, uid: int, limite: int = 16,
         "motivo": c["motivo"],
         "score": round(c["score"], 5),
         "sinais": {k: round(v, 4) for k, v in c["componentes"].items()},
+        "modo": modo_efetivo,
+        "modo_automatico": modo_pedido == "automatico",
     } for c in escolhidos]
 
     if usar_cache:
@@ -977,7 +1028,9 @@ def descobertas(conn: sqlite3.Connection, uid: int, candidatos: list[dict],
     agora = time.time() if agora is None else agora
     if not candidatos:
         return []
-    modo = modo if modo in MODOS else preferencias(conn, uid)["modo"]
+    modo_pedido = modo if modo in MODOS else preferencias(conn, uid)["modo"]
+    modo = (escolher_modo_automatico(conn, uid, agora)
+            if modo_pedido == "automatico" else modo_pedido)
 
     perfil = perfil_artistas(conn, uid, 12, agora)
     topo = max((nota for _, nota in perfil), default=0.0) or 1.0

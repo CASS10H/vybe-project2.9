@@ -68,10 +68,11 @@ class TestFilaNaoInterrompe(unittest.TestCase):
     def setUp(self):
         self.js = JS.read_text(encoding="utf-8")
 
-    def test_mais_das_recomendacoes_enfileira(self):
-        trecho = bloco(self.js, "else if (d.recadd !== undefined)", "else if (d.dlplay !== undefined)")
-        self.assertIn("api('/api/add'", trecho)
-        self.assertNotIn("api('/api/tocar'", trecho)
+    def test_recomendacoes_so_entram_na_fila_por_acao_explicita(self):
+        for marca in ("d.recadd", "d.descadd", "data-recadd", "data-descadd", "/api/recomendacoes/feedback"):
+            self.assertIn(marca, self.js)
+        self.assertIn("async function enfileirarSelecaoPersonalizada", self.js)
+        self.assertIn("home-reco-queue", self.js)
 
     def test_botao_de_fila_da_biblioteca_enfileira(self):
         trecho = bloco(self.js, "else if (d.add !== undefined || d.lib !== undefined)", "else if (d.radio !== undefined)")
@@ -87,10 +88,10 @@ class TestFilaNaoInterrompe(unittest.TestCase):
         self.assertIn("async function tocarAgora", self.js)
         chamadas = [linha for linha in self.js.splitlines()
                     if "tocarAgora(" in linha and "async function" not in linha]
-        # Só três intenções explícitas de "tocar agora": card, download e faixa da playlist.
-        self.assertEqual(len(chamadas), 3, chamadas)
+        # Quatro intenções explícitas: card, destaque da Home, download e playlist.
+        self.assertEqual(len(chamadas), 4, chamadas)
         for linha in chamadas:
-            for marca in ("d.recadd", "d.descadd", "d.add", "d.lib", "d.pladd"):
+            for marca in ("d.add", "d.lib", "d.pladd"):
                 self.assertNotIn(marca, linha)
 
 

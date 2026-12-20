@@ -116,8 +116,10 @@ class InicioTests(unittest.TestCase):
         self.assertIn('class="home-tile"', js)
         self.assertIn("data-plsel=", js)
 
-    def test_prateleiras_seguem_sendo_as_quatro(self):
-        for ident in ("recommendations", "descobertas", "shelf-recentes", "shelf-playlists"):
+    def test_home_mantem_prateleiras_e_recomendacoes_inteligentes(self):
+        for ident in ("shelf-recentes", "shelf-playlists"):
+            self.assertIn(f'id="{ident}"', HTML, ident)
+        for ident in ("recommendations", "descobertas", "home-mode-row", "reco-cold"):
             self.assertIn(f'id="{ident}"', HTML, ident)
 
 

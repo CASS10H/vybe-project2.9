@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
 class TestPreferencias(Base):
     def test_padrao_quando_nao_ha_nada_salvo(self):
         prefs = rec.preferencias(self.db, 1)
-        self.assertEqual(prefs["modo"], "equilibrado")
+        self.assertEqual(prefs["modo"], "automatico")
         self.assertEqual(prefs["diversidade"], "media")
         self.assertEqual(prefs["incluir_descobertas"], "1")
 
@@ -171,6 +171,29 @@ class TestTransicoesECoocorrencia(Base):
 
 
 class TestModosEDiversidade(Base):
+    def test_modo_automatico_com_pouco_historico_permanece_equilibrado(self):
+        faixa(self.db, "a", "A", "X")
+        for i in range(5):
+            rec.registrar(self.db, 1, "a", "play", 1.0, ts=AGORA - i * 60)
+        self.assertEqual(rec.escolher_modo_automatico(self.db, 1, AGORA), "equilibrado")
+
+    def test_modo_automatico_prioriza_familiar_com_pulos_rapidos(self):
+        for i in range(2):
+            faixa(self.db, f"s{i}", f"S{i}", f"Artista {i}")
+        for i in range(10):
+            vid = f"s{i % 2}"
+            rec.registrar(self.db, 1, vid, "play", 1.0, ts=AGORA - i * 60)
+            rec.registrar(self.db, 1, vid, "pulou", 0.8, ts=AGORA - i * 60 + 10)
+        self.assertEqual(rec.escolher_modo_automatico(self.db, 1, AGORA), "familiar")
+
+    def test_modo_automatico_explora_quando_escuta_varios_artistas(self):
+        for i in range(12):
+            faixa(self.db, f"d{i}", f"D{i}", f"Artista {i}")
+            rec.registrar(self.db, 1, f"d{i}", "play", 1.0, ts=AGORA - i * 60)
+            if i % 3 == 0:
+                rec.registrar(self.db, 1, f"d{i}", "fim", 1.0, ts=AGORA - i * 60 + 50)
+        self.assertEqual(rec.escolher_modo_automatico(self.db, 1, AGORA), "explorar")
+
     def _montar(self):
         faixa(self.db, "a", "A", "X", tocadas=10)
         faixa(self.db, "b", "B", "Y")
@@ -273,7 +296,7 @@ class TestRecomecar(Base):
         apagados = rec.recomecar_gosto(self.db, 1)
         self.assertGreater(apagados["eventos"], 0)
         self.assertEqual(rec.artistas_banidos(self.db, 1), set())
-        self.assertEqual(rec.preferencias(self.db, 1)["modo"], "equilibrado")
+        self.assertEqual(rec.preferencias(self.db, 1)["modo"], "automatico")
         self.assertEqual(self.db.execute("SELECT COUNT(*) c FROM biblioteca").fetchone()["c"], 1)
 
 

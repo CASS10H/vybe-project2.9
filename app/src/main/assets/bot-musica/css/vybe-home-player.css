@@ -1,0 +1,125 @@
+/* VYBE — Home estática e player refinado.
+   Camada incremental: usa os tokens do tema e mantém os ganchos funcionais existentes. */
+
+/* Home: cabeçalho contextual */
+#tab-fila .home-top { margin: 10px 0 18px; }
+#tab-fila .home-topline { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:5px; }
+#tab-fila .home-date { color:var(--mu2); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:capitalize; }
+#tab-fila .home-top h1 { margin-bottom:5px; }
+#tab-fila .home-sub { color:var(--mu); }
+
+/* A Home é estática: o conteúdo vem apenas do histórico e da coleção do usuário. */
+#tab-fila .home-grid { margin-top:0; }
+
+/* Mini player: vidro discreto, capa nítida e controles com área de toque. */
+.vybe-mini-player {
+  height:64px;
+  left:10px;
+  right:10px;
+  gap:10px;
+  padding:0 9px;
+  border-radius:18px;
+  background:var(--s1);
+  border-color:var(--ln);
+  box-shadow:0 14px 38px rgba(0,0,0,.42);
+}
+.vmp-cover { width:46px; height:46px; border-radius:11px; background:var(--s3); }
+.vmp-cover .cv { width:46px; height:46px; }
+.vmp-info { display:grid; align-content:center; gap:3px; }
+.vmp-info b { color:var(--tx); font-size:13px; font-weight:750; letter-spacing:-.015em; }
+.vmp-info small { color:var(--mu); font-size:11px; }
+.vmp-control { width:39px; height:39px; border:1px solid transparent; }
+.vmp-control:hover { background:var(--s2)!important; border-color:var(--ln); }
+#vmp-play { background:var(--ac)!important; color:var(--onac); }
+#vmp-play:hover { filter:brightness(1.08); }
+.vmp-bar { height:2.5px; background:var(--ac); box-shadow:0 0 9px var(--acglow); }
+
+/* Player expandido: hierarquia mais clara e áreas de toque confortáveis. */
+#vybe-fullplayer {
+  padding:calc(12px + var(--inset-t)) clamp(18px,5vw,28px) calc(18px + var(--inset-b));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+#vybe-fullplayer .vfp-top { height:48px; margin-bottom:4px; }
+#vybe-fullplayer .vfp-top > span { gap:9px; color:var(--mu); }
+#vybe-fullplayer .vfp-top > span b { font-size:10px; font-weight:800; letter-spacing:.2em; }
+#vybe-fullplayer .vfp-top > span i { width:7px; height:7px; transition:background .2s ease,box-shadow .2s ease; }
+#vybe-fullplayer:not(.tocando) .vfp-top > span i { background:var(--mu2); box-shadow:none; animation:none; }
+#vybe-fullplayer .vfp-top button {
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  min-height:42px;
+  border-radius:50%;
+  background:rgba(255,255,255,.055)!important;
+  border:1px solid rgba(255,255,255,.09);
+  color:#f4f7f5;
+}
+#vybe-fullplayer .vfp-stage { min-height:0; margin-bottom:clamp(14px,3vh,24px); }
+#vybe-fullplayer .vfp-art {
+  width:min(76vw, min(42vh,390px));
+  border-radius:22px;
+  box-shadow:0 26px 70px rgba(0,0,0,.48),0 0 0 1px rgba(255,255,255,.08),0 0 48px var(--acglow);
+}
+#vybe-fullplayer .vfp-meta { margin-bottom:17px; }
+#vybe-fullplayer .vfp-track-info { align-items:center; gap:14px; }
+#vybe-fullplayer .vfp-meta b { font-size:clamp(20px,5.8vw,27px); line-height:1.17; }
+#vybe-fullplayer .vfp-meta small { font-size:14px; }
+#vybe-fullplayer #vfp-fav {
+  display:grid;
+  place-items:center;
+  width:46px;
+  height:46px;
+  min-height:46px;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:50%;
+  background:rgba(255,255,255,.055)!important;
+}
+#vybe-fullplayer .vfp-progress { gap:11px; margin-bottom:18px; font-size:11px; font-variant-numeric:tabular-nums; }
+#vybe-fullplayer .vfp-track { height:5px; background:rgba(255,255,255,.18); }
+#vybe-fullplayer .vfp-track:before { inset:-14px 0; }
+#vybe-fullplayer .vfp-track i { background:var(--ac); box-shadow:0 0 12px var(--acglow); }
+#vybe-fullplayer .vfp-track i:after { background:var(--ac); box-shadow:0 0 0 3px var(--acglow); }
+#vybe-fullplayer .vfp-controls { gap:clamp(12px,5vw,30px); margin-bottom:20px; }
+#vybe-fullplayer .vfp-controls button { width:48px; height:48px; min-height:48px; }
+#vybe-fullplayer .vfp-controls .main-play {
+  width:70px;
+  height:70px;
+  min-height:70px;
+  border-radius:50%;
+  background:var(--ac)!important;
+  color:var(--onac)!important;
+  box-shadow:0 12px 30px var(--acglow);
+}
+#vybe-fullplayer .vfp-controls .main-play:active { transform:scale(.94); }
+#vybe-fullplayer .vfp-bottom {
+  flex:0 0 auto;
+  min-height:56px;
+  padding:4px;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:17px;
+  background:rgba(255,255,255,.055);
+}
+#vybe-fullplayer .vfp-bottom button { min-height:46px; border-radius:13px; }
+#vybe-fullplayer .vfp-bottom button:active { background:rgba(255,255,255,.1)!important; }
+#vybe-fullplayer #vfp-more .ic { width:19px; height:19px; }
+
+/* Temas claros: mantêm contraste sem transformar o player em um bloco branco. */
+html[data-tema="claro"] .vybe-mini-player { background:rgba(255,255,255,.96); }
+html[data-tema="claro"] .vmp-control { color:var(--tx); }
+
+@media (max-height:650px) {
+  #vybe-fullplayer .vfp-stage { margin-bottom:10px; }
+  #vybe-fullplayer .vfp-art { width:min(62vw, min(28vh,250px)); }
+  #vybe-fullplayer .vfp-meta { margin-bottom:10px; }
+  #vybe-fullplayer .vfp-progress { margin-bottom:10px; }
+  #vybe-fullplayer .vfp-controls { margin-bottom:10px; }
+  #vybe-fullplayer .vfp-controls .main-play { width:58px; height:58px; min-height:58px; }
+  #vybe-fullplayer .vfp-bottom { min-height:48px; }
+  #vybe-fullplayer .vfp-bottom button { min-height:40px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .vmp-bar,
+  #vybe-fullplayer .vfp-top > span i { transition:none!important; animation:none!important; }
+}

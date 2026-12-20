@@ -18,11 +18,18 @@
 <link rel="stylesheet" href="css/design-1-8-4.css">
 <link rel="stylesheet" href="css/vybe-1-8-4-adapt.css">
 <link rel="stylesheet" href="css/vybe-redesign.css">
+<link rel="stylesheet" href="css/vybe-home-player.css">
+<link rel="stylesheet" href="css/vybe-interface-5.css">
+<link rel="stylesheet" href="css/vybe-ui-remake.css">
+<link rel="stylesheet" href="css/vybe-pro-screens.css">
+<link rel="stylesheet" href="css/vybe-refined.css">
+<link rel="stylesheet" href="css/vybe-personalizacao.css">
 
 
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5M9 21v-6h6v6"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 20a6.4 6.4 0 0112.8 0"/><path d="M16.4 5.2a3.2 3.2 0 010 6.2"/><path d="M18 20h3.4a5.6 5.6 0 00-3.8-5.2"/></symbol>
 <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v5.2L4.8 18A2 2 0 006.6 21h10.8a2 2 0 001.8-3L14 8.2V3"/><path d="M7.4 15h9.2"/></symbol>
 <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 7l4 4 5-6 5 6 4-4-1.6 12H4.6z"/></symbol>
@@ -156,7 +163,7 @@
   <div id="vybe-fullplayer" class="vybe-fullplayer hide" aria-modal="true" role="dialog">
     <div class="vfp-bg on" id="vfp-bg-a" aria-hidden="true"></div>
     <div class="vfp-bg" id="vfp-bg-b" aria-hidden="true"></div>
-    <div class="vfp-top"><button id="vfp-close" aria-label="Minimizar player"><svg class="ic"><use href="#i-x"/></svg></button><span><i></i> TOCANDO AGORA</span><button id="vfp-more" aria-label="Mais opções">⋮</button></div>
+    <div class="vfp-top"><button id="vfp-close" aria-label="Minimizar player"><svg class="ic"><use href="#i-x"/></svg></button><span id="vfp-state-line"><i></i><b id="vfp-state-label">TOCANDO AGORA</b></span><button id="vfp-more" aria-label="Ajustes do player" title="Ajustes do player"><svg class="ic"><use href="#i-cfg"/></svg></button></div>
     <div class="vfp-stage"><div class="vfp-art" id="vfp-cover"></div></div>
     <div class="vfp-meta"><div class="vfp-track-info"><div class="vfp-text"><b id="vfp-title">Nada tocando</b><small id="vfp-artist">Escolha uma música</small></div><button id="vfp-fav" aria-label="Favoritar" title="Adicionar às favoritas">♡</button></div></div>
     <div class="vfp-progress"><span id="vfp-current">0:00</span><div class="vfp-track" id="vfp-seek" role="slider" tabindex="0" aria-label="Posição da música" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="vfp-bar"></i></div><span id="vfp-duration">--:--</span></div>
@@ -244,90 +251,157 @@
 
 
   <div id="tab-fila" class="panel">
-  <section class="home-top">
-    <span class="eyebrow">VYBE</span>
-    <h1 id="home-greet">Boa noite</h1>
-    <p class="home-sub">O que você quer ouvir hoje?</p>
-  </section>
-  <div class="home-grid" id="home-shortcuts"></div>
+    <section class="home-top home-masthead">
+      <div class="home-topline">
+        <span class="eyebrow">VYBE · SEU UNIVERSO MUSICAL</span>
+        <time id="home-date" class="home-date"></time>
+      </div>
+      <h1 id="home-greet">Boa noite</h1>
+      <p class="home-sub">Sua música, seu ritmo. Tudo no seu lugar.</p>
+    </section>
 
-  <section class="shelf">
-    <div class="rec-head"><h2>Feito para você</h2><button type="button" id="rec-refresh" class="link-btn" aria-label="Atualizar recomendações">Atualizar</button></div>
-    <div id="recommendations" class="rail"><div class="empty"><b>Carregando…</b></div></div>
-  </section>
-
-  <section class="shelf">
-    <div class="rec-head"><h2>Descobertas</h2><button type="button" id="desc-refresh" class="link-btn" aria-label="Procurar outras descobertas">Outras</button></div>
-    <div id="descobertas" class="rail"><div class="empty"><b>Procurando fora da sua biblioteca…</b></div></div>
-  </section>
-
-  <section class="shelf hide" id="reco-cold">
-    <div class="rec-head"><h2>Escolha 3 artistas ou gêneros</h2></div>
-    <p class="gd">Sua biblioteca ainda está vazia. Diga de onde começar e o VYBE monta as primeiras descobertas.</p>
-    <label for="reco-cold-q">Artista ou gênero</label>
-    <div class="reco-cold-row">
-      <input id="reco-cold-q" type="text" placeholder="Artista ou gênero" autocomplete="off" spellcheck="false">
-      <button type="button" class="p" id="reco-cold-add">Escolher</button>
-    </div>
-    <div id="reco-cold-sug" class="reco-chips"></div>
-    <div id="reco-cold-chips" class="reco-chips"></div>
-  </section>
-
-  <section class="shelf">
-    <div class="rec-head"><h2>Tocadas recentemente</h2><button type="button" class="link-btn" data-tab="bib">Mostrar tudo</button></div>
-    <div id="shelf-recentes" class="rail"></div>
-  </section>
-
-  <section class="shelf">
-    <div class="rec-head"><h2>Suas playlists</h2><button type="button" class="link-btn" data-tab="bib">Mostrar tudo</button></div>
-    <div id="shelf-playlists" class="rail"></div>
-  </section>
-
-  <div class="card hide" id="liberar">
-    <button class="p" id="bliberar" style="width:100%"><svg class="ic"><use href="#i-vol"/></svg>Toque aqui para ativar o áudio neste aparelho</button>
-  </div>
-
-  <!-- Cartão legado mantido só como fonte de dados para o player nativo -->
-  <div class="card hide player idle" id="player">
-    <div class="plbg" id="plbg"></div>
-    <div class="plin">
-      <div id="pcv"></div>
-      <div style="display:grid;gap:14px;min-width:0">
-        <div>
-          <div class="pst"><span class="eq"><i></i><i></i><i></i></span><span id="pstx">Nada tocando</span></div>
-          <div id="atual"><b>Nada tocando</b><span class="mut">Adicione músicas pela busca ou biblioteca.</span></div>
+    <section class="home-hero" aria-label="Sua seleção musical personalizada">
+      <div class="home-hero-glow" aria-hidden="true"></div>
+      <div class="home-hero-copy">
+        <span class="home-hero-kicker" id="home-smart-kicker"><i></i> VYBE · SELEÇÃO AUTOMÁTICA</span>
+        <h2 id="home-smart-title">Seu próximo som começa aqui</h2>
+        <p id="home-smart-desc">O VYBE aprende com o que você ouve e prepara uma seleção para você.</p>
+        <div class="home-hero-actions">
+          <button type="button" class="home-hero-primary" id="home-smart-play" disabled><svg class="ic"><use href="#i-play"/></svg><span>Ouvir agora</span></button>
+          <button type="button" class="home-hero-secondary" id="home-smart-more">Ver sugestões</button>
         </div>
-        <div class="prog"><span id="tcur">0:00</span><div class="bar"><i id="pbar"></i></div><span id="tdur">--:--</span></div>
-        <div class="ctl">
-          <button class="p" id="bpause" aria-label="Pausar ou continuar"></button>
-          <button id="bskip" aria-label="Pular"><svg class="ic f"><use href="#i-skip"/></svg></button>
-          <button class="ib dlp" id="bdl" data-dl="" disabled aria-label="Baixar música atual" title="Baixar música atual"><svg class="ic"><use href="#i-download"/></svg></button>
+        <small id="home-smart-reason" class="home-smart-reason">Sua seleção se ajusta conforme você ouve.</small>
+      </div>
+      <div class="home-hero-art" id="home-smart-art" aria-hidden="true">
+        <span class="home-hero-orbit home-hero-orbit-a"></span>
+        <span class="home-hero-orbit home-hero-orbit-b"></span>
+        <span class="home-hero-disc"><svg class="ic"><use href="#i-disc"/></svg></span>
+        <span class="home-hero-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </div>
+    </section>
+
+    <div class="home-mode-row" id="home-mode-row" aria-label="Modo das recomendações">
+      <span>Como o VYBE escolhe</span>
+      <div class="home-mode-chips">
+        <button type="button" data-home-mode="automatico" class="on" aria-pressed="true">Automático</button>
+        <button type="button" data-home-mode="familiar" aria-pressed="false">Familiar</button>
+        <button type="button" data-home-mode="equilibrado" aria-pressed="false">Equilibrado</button>
+        <button type="button" data-home-mode="explorar" aria-pressed="false">Explorar</button>
+      </div>
+      <span class="home-auto-state" id="home-auto-state">Rádio inteligente ativa</span>
+    </div>
+
+    <section class="shelf home-shelf home-reco-shelf">
+      <div class="rec-head"><div><span class="section-kicker">APRENDENDO COM VOCÊ</span><h2>Feito para você</h2></div><button type="button" id="rec-refresh" class="link-btn" aria-label="Atualizar recomendações">Atualizar</button></div>
+      <div id="recommendations" class="rail"><div class="empty"><b>Preparando sua seleção…</b></div></div>
+      <div class="home-reco-actions"><button type="button" class="home-reco-queue" id="home-reco-queue"><svg class="ic"><use href="#i-play"/></svg> Tocar seleção personalizada</button><small>O VYBE ajusta a próxima sequência enquanto você escuta.</small></div>
+    </section>
+
+    <section class="shelf home-shelf home-discovery-shelf">
+      <div class="rec-head"><div><span class="section-kicker">FORA DA SUA BIBLIOTECA</span><h2>Descobertas para você</h2></div><button type="button" id="desc-refresh" class="link-btn" aria-label="Buscar outras descobertas">Atualizar</button></div>
+      <div id="descobertas" class="rail"><div class="empty"><b>Explorando novas músicas…</b></div></div>
+    </section>
+
+    <section class="shelf home-shelf hide" id="reco-cold">
+      <div class="rec-head"><div><span class="section-kicker">PRIMEIROS SINAIS</span><h2>Conte ao VYBE do que você gosta</h2></div></div>
+      <p class="gd">Sua biblioteca ainda tem poucos sinais. Escolha até três artistas ou gêneros para começar; depois o VYBE aprende automaticamente com suas reproduções.</p>
+      <div class="reco-cold-row"><label class="sr-only" for="reco-cold-q">Artista ou gênero de preferência</label><input id="reco-cold-q" type="text" placeholder="Digite um artista ou gênero" autocomplete="off" spellcheck="false"><button type="button" class="p" id="reco-cold-add">Adicionar</button></div>
+      <div id="reco-cold-sug" class="reco-chips"></div>
+      <div id="reco-cold-chips" class="reco-chips"></div>
+    </section>
+
+    <section class="home-quick" aria-label="Acessos rápidos">
+      <button type="button" class="home-quick-item" data-tab="search">
+        <span class="home-quick-icon"><svg class="ic"><use href="#i-search"/></svg></span>
+        <span><b>Buscar</b><small>Encontre músicas</small></span>
+        <svg class="ic home-quick-arrow"><use href="#i-chevron"/></svg>
+      </button>
+      <button type="button" class="home-quick-item" data-tab="bib">
+        <span class="home-quick-icon"><svg class="ic"><use href="#i-lib"/></svg></span>
+        <span><b>Biblioteca</b><small>Suas músicas e playlists</small></span>
+        <svg class="ic home-quick-arrow"><use href="#i-chevron"/></svg>
+      </button>
+      <button type="button" class="home-quick-item" data-tab="downloads">
+        <span class="home-quick-icon"><svg class="ic"><use href="#i-download"/></svg></span>
+        <span><b>Downloads</b><small>Ouça sem conexão</small></span>
+        <svg class="ic home-quick-arrow"><use href="#i-chevron"/></svg>
+      </button>
+      <button type="button" class="home-quick-item" data-tab="social">
+        <span class="home-quick-icon"><svg class="ic"><use href="#i-users"/></svg></span>
+        <span><b>Comunidade</b><small>Compartilhe sua vibe</small></span>
+        <svg class="ic home-quick-arrow"><use href="#i-chevron"/></svg>
+      </button>
+    </section>
+
+    <section class="shelf home-shelf">
+      <div class="rec-head"><div><span class="section-kicker">SEU VYBE</span><h2>Acessados recentemente</h2></div><button type="button" class="link-btn" data-tab="bib">Biblioteca</button></div>
+      <div id="home-shortcuts" class="home-grid"></div>
+    </section>
+
+    <section class="shelf home-shelf">
+      <div class="rec-head"><div><span class="section-kicker">HISTÓRICO</span><h2>Tocadas recentemente</h2></div><button type="button" class="link-btn" data-tab="bib">Ver histórico</button></div>
+      <div id="shelf-recentes" class="rail"></div>
+    </section>
+
+    <section class="shelf home-shelf">
+      <div class="rec-head"><div><span class="section-kicker">SUA COLEÇÃO</span><h2>Suas playlists</h2></div><button type="button" class="link-btn" data-tab="bib">Ver biblioteca</button></div>
+      <div id="shelf-playlists" class="rail"></div>
+    </section>
+
+    <div class="card hide" id="liberar">
+      <button class="p" id="bliberar" style="width:100%"><svg class="ic"><use href="#i-vol"/></svg>Toque aqui para ativar o áudio neste aparelho</button>
+    </div>
+
+    <!-- Cartão legado mantido só como fonte de dados para o player nativo -->
+    <div class="card hide player idle" id="player">
+      <div class="plbg" id="plbg"></div>
+      <div class="plin">
+        <div id="pcv"></div>
+        <div style="display:grid;gap:14px;min-width:0">
+          <div>
+            <div class="pst"><span class="eq"><i></i><i></i><i></i></span><span id="pstx">Nada tocando</span></div>
+            <div id="atual"><b>Nada tocando</b><span class="mut">Adicione músicas pela busca ou biblioteca.</span></div>
+          </div>
+          <div class="prog"><span id="tcur">0:00</span><div class="bar"><i id="pbar"></i></div><span id="tdur">--:--</span></div>
+          <div class="ctl">
+            <button class="p" id="bpause" aria-label="Pausar ou continuar"></button>
+            <button id="bskip" aria-label="Pular"><svg class="ic f"><use href="#i-skip"/></svg></button>
+            <button class="ib dlp" id="bdl" data-dl="" disabled aria-label="Baixar música atual" title="Baixar música atual"><svg class="ic"><use href="#i-download"/></svg></button>
+          </div>
         </div>
       </div>
     </div>
   </div>
-</div>
 
   <div id="tab-search" class="panel hide">
-    <section class="card search-page">
-      <h2 id="search-title" style="margin-bottom:12px">Buscar músicas</h2>
+    <header class="pro-page-head search-screen-head">
+      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / EXPLORAR</div>
+      <h1>Encontre seu próximo som.</h1>
+      <p>Busque uma faixa, conheça um artista ou navegue por estilos. Tudo começa aqui.</p>
+    </header>
+    <section class="card search-page search-workspace">
+      <div class="search-workspace-head">
+        <div><span class="pro-section-label">BUSCA UNIVERSAL</span><h2 id="search-title">Buscar músicas</h2></div>
+        <span class="search-catalog-status"><i></i> Catálogo e biblioteca</span>
+      </div>
       <div class="row search-row">
         <input id="q" type="text" class="g" aria-labelledby="search-title" placeholder="Música, artista ou link do YouTube">
         <button class="p" id="bq"><svg class="ic"><use href="#i-search"/></svg><span>Buscar</span></button>
       </div>
+      <div class="pro-section-line"><span>Explore por categoria</span><small>Escolha onde procurar</small></div>
       <div class="search-filters" role="group" aria-label="Tipo de busca">
-        <button type="button" class="search-filter on" data-search-filter="all">Tudo</button>
-        <button type="button" class="search-filter" data-search-filter="songs">Músicas</button>
-        <button type="button" class="search-filter" data-search-filter="artists">Artistas</button>
-        <button type="button" class="search-filter" data-search-filter="playlists">Playlists</button>
-        <button type="button" class="search-filter" data-search-filter="albums">Álbuns</button>
-        <button type="button" class="search-filter" data-search-filter="genres">Gêneros</button>
+        <button type="button" class="search-filter on" data-search-filter="all"><svg class="ic"><use href="#i-disc"/></svg><span><b>Tudo</b><small>Busca completa</small></span></button>
+        <button type="button" class="search-filter" data-search-filter="songs"><svg class="ic"><use href="#i-play"/></svg><span><b>Músicas</b><small>Faixas e áudios</small></span></button>
+        <button type="button" class="search-filter" data-search-filter="artists"><svg class="ic"><use href="#i-users"/></svg><span><b>Artistas</b><small>Perfis musicais</small></span></button>
+        <button type="button" class="search-filter" data-search-filter="albums"><svg class="ic"><use href="#i-disc"/></svg><span><b>Álbuns</b><small>Discos completos</small></span></button>
+        <button type="button" class="search-filter" data-search-filter="playlists"><svg class="ic"><use href="#i-list"/></svg><span><b>Playlists</b><small>Listas públicas</small></span></button>
+        <button type="button" class="search-filter" data-search-filter="genres"><svg class="ic"><use href="#i-flask"/></svg><span><b>Gêneros</b><small>Explore estilos</small></span></button>
       </div>
       <div id="search-filter-note" class="gd hide" role="status"></div>
       <div id="search-hint" class="search-hint">
-        <div class="sh-item"><svg class="ic"><use href="#i-search"/></svg><div><b>Nome ou trecho</b><small>Digite parte do título ou do artista e toque em Buscar.</small></div></div>
-        <div class="sh-item"><svg class="ic"><use href="#i-download"/></svg><div><b>Link do YouTube</b><small>Cole o endereço do vídeo para baixar o áudio direto.</small></div></div>
-        <div class="sh-item"><svg class="ic"><use href="#i-disc"/></svg><div><b>Por estilo</b><small>Escolha “Gêneros” nos filtros para navegar por categoria.</small></div></div>
+        <div class="sh-item"><svg class="ic"><use href="#i-search"/></svg><div><b>Busca por nome</b><small>Digite o título ou o artista e toque em Buscar.</small></div></div>
+        <div class="sh-item"><svg class="ic"><use href="#i-download"/></svg><div><b>Buscar por link</b><small>Cole um endereço do YouTube para localizar o áudio.</small></div></div>
+        <div class="sh-item"><svg class="ic"><use href="#i-disc"/></svg><div><b>Explorar estilos</b><small>Abra Gêneros para navegar pelo catálogo.</small></div></div>
       </div>
       <div id="res"></div>
     </section>
@@ -335,16 +409,36 @@
 
 
   <div id="tab-mais" class="panel hide">
-    <section class="card more-page">
-      <div class="more-hero"><span class="more-kicker">VYBE · CENTRAL</span><h2>Seu espaço, do seu jeito.</h2><p class="gd">Acesse recursos da live, organize seu app e personalize sua experiência.</p><div class="more-tags"><span>Áudio</span><span>Biblioteca</span><span data-live="1">Live</span></div></div>
-      <div class="more-grid">
-        <button data-tab="imp" class="more-item"><svg class="ic"><use href="#i-up"/></svg><span><b>Importar músicas</b><small>Adicionar arquivos e listas</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
-        <button data-tab="chat" data-live="1" class="more-item"><svg class="ic"><use href="#i-chat"/></svg><span><b>Chat da live</b><small>Mensagens e eventos</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
-        <button data-tab="ov" data-live="1" class="more-item"><svg class="ic"><use href="#i-disc"/></svg><span><b>Overlays</b><small>Personalizar visual da transmissão</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
-        <button type="button" data-tab="arq" class="more-item"><svg class="ic"><use href="#i-download"/></svg><span><b>Arquivos e backup</b><small>Espaço, downloads e cópias da coleção</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
-        <button data-tab="cfg" class="more-item"><svg class="ic"><use href="#i-cfg"/></svg><span><b>Configurações</b><small>Conta, reprodução e preferências</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
-        <button data-tab="sis" class="more-item"><svg class="ic"><use href="#i-sys"/></svg><span><b>Sistema</b><small>Atualizações, aparelhos e informações legais</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
-        <button type="button" id="bsair" class="more-item"><svg class="ic"><use href="#i-out"/></svg><span><b>Sair da conta</b><small>Encerrar a sessão neste aparelho</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+    <header class="pro-page-head more-screen-head">
+      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / CENTRAL</div>
+      <h1>Seu aplicativo.<br>Suas preferências.</h1>
+      <p>Ferramentas, personalização e recursos da sua conta em um só lugar.</p>
+    </header>
+    <section class="more-page">
+      <div class="more-section">
+        <div class="more-section-title"><span>APLICATIVO</span><small>Organize e personalize</small></div>
+        <div class="more-grid">
+          <button data-tab="cfg" class="more-item"><svg class="ic"><use href="#i-cfg"/></svg><span><b>Configurações</b><small>Conta, reprodução e aparência</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+          <button data-tab="imp" class="more-item"><svg class="ic"><use href="#i-up"/></svg><span><b>Importar músicas</b><small>Adicionar arquivos e playlists</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+        </div>
+      </div>
+      <div class="more-section" data-live="1">
+        <div class="more-section-title"><span>FERRAMENTAS DE LIVE</span><small>Para suas transmissões</small></div>
+        <div class="more-grid">
+          <button data-tab="chat" data-live="1" class="more-item"><svg class="ic"><use href="#i-chat"/></svg><span><b>Chat da live</b><small>Mensagens e eventos</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+          <button data-tab="ov" data-live="1" class="more-item"><svg class="ic"><use href="#i-disc"/></svg><span><b>Overlays</b><small>Visual da transmissão</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+        </div>
+      </div>
+      <div class="more-section">
+        <div class="more-section-title"><span>DADOS E SISTEMA</span><small>Armazenamento e manutenção</small></div>
+        <div class="more-grid">
+          <button type="button" data-tab="arq" class="more-item"><svg class="ic"><use href="#i-download"/></svg><span><b>Arquivos e backup</b><small>Espaço e cópias da coleção</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+          <button data-tab="sis" class="more-item"><svg class="ic"><use href="#i-sys"/></svg><span><b>Sistema</b><small>Atualizações e aparelhos</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
+        </div>
+      </div>
+      <div class="more-account-row">
+        <div><b>Sua conta VYBE</b><small>Encerrar a sessão neste aparelho</small></div>
+        <button type="button" id="bsair" class="more-item more-logout"><svg class="ic"><use href="#i-out"/></svg><span><b>Sair da conta</b></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
       </div>
     </section>
   </div>
@@ -354,12 +448,22 @@
   </div>
 
   <div id="tab-bib" class="panel hide">
-    <section class="home-top"><span class="eyebrow">Sua coleção</span><h1>Sua biblioteca</h1></section>
-    <div class="seg library-seg">
-        <button data-library-view="playlists" class="on">Playlists</button>
-        <button data-f="favoritas">Favoritas</button>
-        <button data-f="historico">Recentes</button>
+    <header class="pro-page-head library-screen-head">
+      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / BIBLIOTECA</div>
+      <h1>Sua coleção,<br>do seu jeito.</h1>
+      <p>Playlists, favoritas e histórico organizados em um só espaço.</p>
+      <div class="library-head-actions">
+        <button type="button" class="library-main-action" data-plcreate-open><svg class="ic"><use href="#i-plus"/></svg> Nova playlist</button>
+        <button type="button" class="library-alt-action" data-tab="imp"><svg class="ic"><use href="#i-up"/></svg> Importar</button>
+      </div>
+      <div class="library-total-line"><b id="library-total-tracks">—</b><span>faixas na sua coleção</span></div>
+    </header>
+    <div role="tablist" aria-label="Áreas da biblioteca" class="seg library-seg">
+        <button data-library-view="playlists" class="on" role="tab" aria-selected="true"><span class="library-seg-icon"><svg class="ic"><use href="#i-list"/></svg></span><span class="library-seg-copy"><b>Playlists</b><small>Suas listas</small></span><strong id="library-stat-playlists">—</strong></button>
+        <button data-f="favoritas" role="tab" aria-selected="false"><span class="library-seg-icon"><svg class="ic"><use href="#i-heart"/></svg></span><span class="library-seg-copy"><b>Favoritas</b><small>Salvas por você</small></span><strong id="library-stat-favorites">—</strong></button>
+        <button data-f="historico" role="tab" aria-selected="false"><span class="library-seg-icon"><svg class="ic"><use href="#i-clock"/></svg></span><span class="library-seg-copy"><b>Recentes</b><small>Reproduções</small></span><strong id="library-stat-plays">—</strong></button>
     </div>
+    <div class="library-filter-heading"><span>FILTROS DA COLEÇÃO</span><small>Encontre uma faixa específica</small></div>
     <div class="smart-chips" id="smart-chips">
       <button type="button" data-f="mais_tocadas">Mais tocadas</button>
       <button type="button" data-f="esquecidas">Esquecidas</button>
@@ -380,7 +484,7 @@
       <div id="lib"></div>
     </div>
     <div id="library-playlists-card">
-      <div id="mixes-card"><div class="rec-head"><h2>Mixes automáticos</h2><span class="playlist-count-label">SEU ESTILO</span></div><p class="gd">Crie playlists com as músicas que você já tem na biblioteca, separadas por estilo.</p><div id="automatic-mixes">
+      <div id="mixes-card"><div class="rec-head"><h2>Monte por estilo</h2><span class="playlist-count-label">OPCIONAL</span></div><p class="gd">Escolha um estilo e monte uma playlist usando músicas que já estão na sua biblioteca. Nada é criado sem sua ação.</p><div id="style-mixes">
 <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#e8467c,#8b2fc9)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Anime</b><small>Trilhas, openings e anime</small></div><button data-mix="anime" type="button">Criar</button></div>
 <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#f0873a,#b3271f)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Rock</b><small>Rock e guitarras</small></div><button data-mix="rock" type="button">Criar</button></div>
 <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#4b5563,#111827)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Rap</b><small>Rap, hip-hop e trap</small></div><button data-mix="rap" type="button">Criar</button></div>
@@ -391,17 +495,18 @@
 <input id="playlist-cover-picker" type="file" accept="image/*" aria-label="Escolher capa da playlist" hidden>
 <div class="playlist-heading"><div><div class="gp"><svg class="ic"><use href="#i-list"/></svg><h2>Suas playlists</h2></div><p class="gd">Sua coleção, organizada do seu jeito.</p></div><button class="library-add" type="button" data-plcreate-open aria-label="Criar playlist">+</button></div>
       <button class="playlist-create-tile" type="button" data-plcreate-open><span class="create-plus">+</span><span><b>Criar playlist</b><small>Comece sua coleção</small></span></button>
-      <button class="mixes-disclosure" type="button" data-mixes-toggle aria-expanded="false">✦ Mixes automáticos <span>Mostrar</span></button>
+      <button class="mixes-disclosure" type="button" data-mixes-toggle aria-expanded="false">✦ Mixes por estilo <span>Mostrar</span></button>
       <div id="pl-create-form" class="row hide"><input id="pl_name" type="text" maxlength="80" aria-label="Nome da nova playlist" placeholder="Nome da playlist"><button class="p" id="bpl_create">Criar</button></div>
       <div id="pl_list" class="lst" style="margin-top:12px"></div>
     </div>
   </div>
 
   <div id="tab-social" class="panel hide">
-    <header class="soc-head">
+    <header class="soc-head social-screen-head">
       <div class="soc-head-txt">
-        <span class="soc-kicker">VYBE · COMUNIDADE</span>
-        <h1>Social</h1>
+        <span class="soc-kicker">VYBE · COMUNIDADE MUSICAL</span>
+        <h1>Compartilhe sua vibe.</h1>
+        <p>Descubra o que as pessoas estão ouvindo e encontre novos sons pela comunidade.</p>
       </div>
       <button type="button" class="soc-me" id="social-eu-abrir" aria-label="Abrir meu perfil">
         <span class="soc-me-av" id="social-eu-avatar"></span>
@@ -702,20 +807,27 @@
 
   <div id="tab-downloads" class="panel hide">
   <section class="dl-head">
-    <span class="downloads-kicker">Sua coleção offline</span>
-    <h1>Downloads</h1>
-    <p class="gd">As músicas baixadas ficam no armazenamento privado do VYBE.</p>
-    <div class="dl-bar">
-      <span class="dlcount" id="downloads-summary">Carregando…</span>
-      <button type="button" id="downloads-refresh" class="link-btn">Atualizar</button>
-      <button type="button" id="downloads-verificar" class="link-btn">Verificar</button>
-      <button type="button" id="downloads-delete-all" class="danger" disabled>Apagar todos</button>
+    <header class="pro-page-head downloads-screen-head">
+      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / OFFLINE</div>
+      <h1>Sua música.<br>Em qualquer lugar.</h1>
+      <p>Guarde suas faixas no aparelho e leve sua coleção mesmo sem internet.</p>
+      <div class="downloads-overview">
+        <div class="downloads-count-card"><span>BAIXADOS NESTE APARELHO</span><strong class="dlcount" id="downloads-summary">Carregando…</strong><small>Áudios no armazenamento privado do VYBE</small></div>
+        <label class="offline-mode-row" for="offline-mode"><span class="offline-mode-icon"><svg class="ic"><use href="#i-disc"/></svg></span><span class="offline-mode-copy"><b>Modo offline</b><small>Tocar somente músicas salvas neste aparelho.</small></span><input id="offline-mode" type="checkbox"><i class="offline-switch" aria-hidden="true"></i></label>
+      </div>
+    </header>
+    <div class="dl-toolbar">
+      <div><span class="pro-section-label">GERENCIAR ARQUIVOS</span><h2>Seus downloads</h2></div>
+      <div class="dl-bar">
+        <button type="button" id="downloads-refresh" class="link-btn">Atualizar</button>
+        <button type="button" id="downloads-verificar" class="link-btn">Verificar integridade</button>
+        <button type="button" id="downloads-delete-all" class="danger" disabled>Apagar todos</button>
+      </div>
     </div>
     <div class="dl-check hide" id="downloads-check">
       <span id="downloads-check-txt"></span>
       <button type="button" id="downloads-limpar-lixo" class="danger">Limpar restos</button>
     </div>
-    <label class="offline-mode-row" for="offline-mode"><input id="offline-mode" type="checkbox"><span><b>Modo offline</b><small>Tocar somente músicas salvas neste aparelho, sem acessar a internet.</small></span></label>
     <div class="card dl-space" id="downloads-espaco-card">
       <div class="gp"><svg class="ic"><use href="#i-disc"/></svg><h2>Espaço usado</h2></div>
       <p class="gd" id="espaco-total">Calculando o que está salvo…</p>
@@ -745,6 +857,11 @@
 
 
   <div id="tab-imp" class="panel hide">
+    <header class="pro-page-head import-screen-head">
+      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / COLEÇÃO</div>
+      <h1>Traga suas músicas.</h1>
+      <p>Importe playlists existentes ou adicione arquivos à sua biblioteca.</p>
+    </header>
     <div class="card">
       <div class="gp"><svg class="ic"><use href="#i-disc"/></svg><h2>Importar do Spotify (link)</h2></div>
       <p class="gd">Cole o link de uma playlist pública do Spotify. O VYBE cria uma playlist nova aqui com as músicas que conseguir encontrar.</p>
@@ -768,6 +885,11 @@
   </div>
 
   <div id="tab-cfg" class="panel hide">
+    <header class="pro-page-head settings-screen-head">
+      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / PREFERÊNCIAS</div>
+      <h1>Configurações</h1>
+      <p>Controle sua conta, a inteligência musical, o áudio e a aparência do aplicativo.</p>
+    </header>
     <div class="card" id="conta-card">
       <div class="gp"><svg class="ic"><use href="#i-user"/></svg><h2>Conta</h2></div>
       <p class="gd">Nome de exibição mostrado no app. Vale minúsculo, sem acento e sem espaço: só letras, números, ponto, hífen e underline, até 20 caracteres.</p>
@@ -780,101 +902,101 @@
       <button type="button" class="cfg-atalho-btn" id="cfg-abrir-perfil"><span class="cfg-atalho-av" id="cfg-eu-avatar"></span><span><b id="cfg-eu-nome">Meu perfil</b><small id="cfg-eu-handle">@—</small></span><svg class="ic"><use href="#i-chevron"/></svg></button>
     </div>
     <div class="card" id="reco-card">
-      <div class="gp"><svg class="ic"><use href="#i-disc"/></svg><h2>Recomendações</h2></div>
-      <p class="gd">Como o VYBE escolhe o que sugerir. Vale para esta conta e pode mudar quando quiser.</p>
-      <label for="reco_modo">Modo</label>
+      <div class="gp"><svg class="ic"><use href="#i-disc"/></svg><h2>Inteligência musical</h2></div>
+      <p class="gd">O VYBE aprende com reproduções, músicas concluídas, pulos, favoritos e playlists. No modo automático, ele ajusta sozinho o equilíbrio entre músicas familiares e novas descobertas.</p>
+      <label for="reco_modo">Personalização</label>
       <select id="reco_modo">
-        <option value="familiar">Familiar — o que você já gosta</option>
-        <option value="equilibrado">Equilibrado — conhecido e novidade</option>
-        <option value="explorar">Explorar — quero coisa nova</option>
+        <option value="automatico">Automático — o VYBE decide conforme seus hábitos</option>
+        <option value="familiar">Familiar — priorizar o que você já gosta</option>
+        <option value="equilibrado">Equilibrado — conhecidos e novidades</option>
+        <option value="explorar">Explorar — descobrir mais artistas e estilos</option>
       </select>
-      <label for="reco_diversidade">Diversidade</label>
+      <label for="reco_diversidade">Diversidade de artistas</label>
       <select id="reco_diversidade">
-        <option value="baixa">Baixa — pode repetir artista</option>
-        <option value="media">Média (padrão)</option>
-        <option value="alta">Alta — um artista por vez</option>
+        <option value="baixa">Baixa — repetir artistas com mais frequência</option>
+        <option value="media">Média — padrão</option>
+        <option value="alta">Alta — variar artistas e estilos</option>
       </select>
-      <label class="reco-check" for="reco_descobertas"><input type="checkbox" id="reco_descobertas"><span>Mostrar descobertas fora da biblioteca</span></label>
-      <div class="reco-banidos"><span class="mut g">Artistas banidos</span><div id="reco-banidos" class="reco-chips"></div></div>
-      <div class="row" style="margin-top:12px"><button class="p" id="reco-salvar"><svg class="ic"><use href="#i-check"/></svg>Salvar</button><button type="button" class="link-btn" id="reco-recomecar">Recomeçar meu gosto</button></div>
+      <label class="reco-check" for="reco_descobertas"><input type="checkbox" id="reco_descobertas"><span>Incluir músicas novas fora da minha biblioteca e na rádio automática</span></label>
+      <div class="reco-banidos"><span class="mut g">Artistas que não devem aparecer</span><div id="reco-banidos" class="reco-chips"></div></div>
+      <div class="row" style="margin-top:12px"><button class="p" id="reco-salvar"><svg class="ic"><use href="#i-check"/></svg>Salvar preferências</button><button type="button" class="link-btn" id="reco-recomecar">Recomeçar aprendizado</button></div>
       <span id="reco_st" class="mut g"></span>
     </div>
     <div class="card" id="aparencia-card">
       <div class="gp"><svg class="ic"><use href="#i-disc"/></svg><h2>Aparência</h2></div>
-      <p class="gd">Cores, fonte, ícones, animações e o visual da tela de reprodução. Fica salvo neste aparelho.</p>
-      <label for="ap_tema">Tema</label>
-      <select id="ap_tema">
-        <optgroup label="Fundos escuros">
-          <option value="escuro">Preto (padrão)</option>
-          <option value="roxo">Roxo profundo</option>
-          <option value="oled">Preto puro (OLED)</option>
-          <option value="meia-noite">Meia-noite (azul)</option>
-          <option value="oceano">Oceano (azul-petróleo)</option>
-          <option value="indigo">Índigo</option>
-          <option value="floresta">Floresta (verde)</option>
-          <option value="esmeralda">Esmeralda</option>
-          <option value="vinho">Vinho</option>
-          <option value="rosa">Rosa profundo</option>
-          <option value="magenta">Magenta</option>
-          <option value="cafe">Café</option>
-          <option value="grafite">Grafite</option>
-        </optgroup>
-        <optgroup label="Fundos claros">
-          <option value="claro">Claro</option>
-          <option value="areia">Areia (creme)</option>
-          <option value="lavanda">Lavanda</option>
-          <option value="rosa-claro">Rosa claro</option>
-          <option value="menta">Menta</option>
-        </optgroup>
-      </select>
-      <label for="palette-select">Cor de destaque</label>
-      <select id="palette-select">
-        <option value="spotify">Verde Spotify (padrão)</option>
-        <option value="coral">Coral VYBE</option>
-        <option value="lime">Lima</option>
-        <option value="menta">Menta</option>
-        <option value="purple">Roxo</option>
-        <option value="violeta">Violeta</option>
-        <option value="blue">Azul</option>
-        <option value="cyan">Ciano</option>
-        <option value="turquesa">Turquesa</option>
-        <option value="orange">Laranja</option>
-        <option value="gold">Dourado</option>
-        <option value="pink">Rosa</option>
-        <option value="rosa">Rosa-chiclete</option>
-        <option value="red">Vermelho</option>
-      </select>
-      <label for="ap_fonte">Fonte</label>
-      <select id="ap_fonte">
-        <option value="sistema">Padrão do sistema</option>
-        <option value="arredondada">Arredondada</option>
-        <option value="serifada">Serifada</option>
-        <option value="mono">Monoespaçada</option>
-        <option value="condensada">Condensada</option>
-      </select>
-      <label for="ap_icones">Ícones</label>
-      <select id="ap_icones">
-        <option value="padrao">Padrão</option>
-        <option value="fina">Traço fino</option>
-        <option value="grossa">Traço grosso</option>
-      </select>
-      <label for="ap_anim">Animações</label>
-      <select id="ap_anim">
-        <option value="completa">Completas</option>
-        <option value="reduzida">Reduzidas</option>
-        <option value="desligada">Desligadas</option>
-      </select>
-      <label for="ap_player">Tela de reprodução</label>
-      <select id="ap_player">
-        <option value="capa">Capa grande (padrão)</option>
-        <option value="compacto">Compacta</option>
-        <option value="vinil">Vinil girando</option>
-        <option value="minimal">Minimalista (sem capa)</option>
-      </select>
-      <div class="h3" style="margin-top:20px">Barra de navegação</div>
-      <p class="gd" style="margin:0 0 8px">Escolha a ordem dos menus da barra de baixo.</p>
-      <div id="ap_nav" class="ap-nav"></div>
-      <div class="row" style="margin-top:14px"><button type="button" id="ap_reset"><svg class="ic"><use href="#i-repeat"/></svg>Restaurar padrão</button><span id="ap_st" class="mut g"></span></div>
+      <p class="gd">Monte seu próprio visual. Fundo, cor de destaque, fonte, capas e estilo dos cartões podem ser combinados livremente e ficam salvos neste aparelho.</p>
+
+      <section class="ap-builder-section" aria-labelledby="ap-presets-title">
+        <div class="ap-section-heading"><b id="ap-presets-title">Combinações prontas</b><small>Escolha uma base e personalize depois.</small></div>
+        <div class="ap-presets" role="group" aria-label="Combinações de aparência">
+          <button type="button" class="ap-preset" data-ap-preset="vybe"><span class="ap-preset-colors"><i style="--sw:#101512"></i><i style="--sw:#1ed760"></i></span><b>VYBE clássico</b><small>Grafite + verde</small></button>
+          <button type="button" class="ap-preset" data-ap-preset="oceano"><span class="ap-preset-colors"><i style="--sw:#071c28"></i><i style="--sw:#35d6e8"></i></span><b>Oceano</b><small>Azul + ciano</small></button>
+          <button type="button" class="ap-preset" data-ap-preset="floresta"><span class="ap-preset-colors"><i style="--sw:#0a2118"></i><i style="--sw:#6ee7b7"></i></span><b>Floresta</b><small>Verde + menta</small></button>
+          <button type="button" class="ap-preset" data-ap-preset="lavanda"><span class="ap-preset-colors"><i style="--sw:#f4f2fb"></i><i style="--sw:#9d6bff"></i></span><b>Lavanda</b><small>Claro + violeta</small></button>
+          <button type="button" class="ap-preset" data-ap-preset="areia"><span class="ap-preset-colors"><i style="--sw:#f6f1e8"></i><i style="--sw:#b78343"></i></span><b>Areia</b><small>Creme + dourado</small></button>
+          <button type="button" class="ap-preset" data-ap-preset="oled"><span class="ap-preset-colors"><i style="--sw:#000000"></i><i style="--sw:#b8f34a"></i></span><b>OLED</b><small>Preto puro + lima</small></button>
+          <button type="button" class="ap-preset" data-ap-preset="vinho"><span class="ap-preset-colors"><i style="--sw:#1d0a10"></i><i style="--sw:#ff6bcb"></i></span><b>Vinho</b><small>Bordô + rosa</small></button>
+          <button type="button" class="ap-preset" data-ap-preset="cafe"><span class="ap-preset-colors"><i style="--sw:#1d140d"></i><i style="--sw:#ffd166"></i></span><b>Café</b><small>Marrom + dourado</small></button>
+        </div>
+      </section>
+
+      <section class="ap-preview-wrap" aria-label="Prévia da aparência atual">
+        <div class="ap-section-heading"><b>Prévia ao vivo</b><small>As mudanças aparecem aqui enquanto você escolhe.</small></div>
+        <div id="ap-preview" class="ap-preview" aria-live="polite">
+          <div class="ap-preview-top"><span class="ap-preview-logo"><i></i><i></i><i></i></span><span>VYBE</span><span class="ap-preview-status">SEU ESTILO</span></div>
+          <div class="ap-preview-content"><div class="ap-preview-art"><span>♫</span></div><div class="ap-preview-copy"><small>TOCANDO AGORA</small><b id="ap-preview-title">Seu espaço musical</b><span id="ap-preview-subtitle">Personalize cada detalhe</span><div class="ap-preview-progress"><i></i></div></div></div>
+          <div class="ap-preview-bottom"><span class="ap-preview-chip">Sua biblioteca</span><button type="button" tabindex="-1" aria-hidden="true">▶</button><span class="ap-preview-chip">Descobertas</span></div>
+        </div>
+      </section>
+
+      <section class="ap-builder-section" aria-labelledby="ap-colors-title">
+        <div class="ap-section-heading"><b id="ap-colors-title">Cores e identidade</b><small>O tema define o fundo; o destaque pode ter qualquer cor.</small></div>
+        <div class="ap-settings-grid">
+          <div class="ap-setting"><label for="ap_tema">Tema de fundo</label><select id="ap_tema">
+            <optgroup label="Escuros"><option value="escuro">Preto suave</option><option value="roxo">Roxo profundo</option><option value="oled">Preto puro (OLED)</option><option value="meia-noite">Meia-noite</option><option value="floresta">Floresta</option><option value="vinho">Vinho</option><option value="grafite">Grafite</option><option value="rosa">Rosa profundo</option><option value="magenta">Magenta</option><option value="oceano">Oceano</option><option value="indigo">Índigo</option><option value="esmeralda">Esmeralda</option><option value="cafe">Café</option></optgroup>
+            <optgroup label="Claros"><option value="claro">Claro</option><option value="areia">Areia</option><option value="lavanda">Lavanda</option><option value="rosa-claro">Rosa claro</option><option value="menta">Menta</option></optgroup>
+          </select></div>
+          <div class="ap-setting"><label for="palette-select">Cor de destaque</label><select id="palette-select">
+            <option value="spotify">Verde VYBE</option><option value="coral">Coral</option><option value="lime">Lima</option><option value="menta">Menta</option><option value="purple">Roxo</option><option value="violeta">Violeta</option><option value="blue">Azul</option><option value="cyan">Ciano</option><option value="turquesa">Turquesa</option><option value="orange">Laranja</option><option value="gold">Dourado</option><option value="pink">Rosa</option><option value="rosa">Rosa vivo</option><option value="red">Vermelho</option><option value="custom">Minha cor</option>
+          </select></div>
+          <div class="ap-setting ap-setting-color"><label for="ap_cor_personalizada">Minha cor personalizada</label><div class="ap-color-control"><input type="color" id="ap_cor_personalizada" value="#1ed760" aria-label="Escolher cor de destaque personalizada"><span>Toque para escolher uma cor</span></div></div>
+        </div>
+      </section>
+
+      <section class="ap-builder-section" aria-labelledby="ap-type-title">
+        <div class="ap-section-heading"><b id="ap-type-title">Estilo da interface</b><small>Combine tipografia, ícones e movimento.</small></div>
+        <div class="ap-settings-grid">
+          <div class="ap-setting"><label for="ap_fonte">Fonte</label><select id="ap_fonte"><option value="sistema">Sistema</option><option value="arredondada">Arredondada</option><option value="serifada">Serifada</option><option value="mono">Monoespaçada</option><option value="condensada">Condensada</option></select></div>
+          <div class="ap-setting"><label for="ap_icones">Traço dos ícones</label><select id="ap_icones"><option value="padrao">Padrão</option><option value="fina">Fino</option><option value="grossa">Grosso</option></select></div>
+          <div class="ap-setting"><label for="ap_anim">Animações</label><select id="ap_anim"><option value="completa">Completas</option><option value="reduzida">Reduzidas</option><option value="desligada">Desligadas</option></select></div>
+          <div class="ap-setting"><label for="ap_texto">Tamanho da interface</label><select id="ap_texto"><option value="compacto">Compacto</option><option value="padrao">Padrão</option><option value="amplo">Amplo</option></select></div>
+        </div>
+      </section>
+
+      <section class="ap-builder-section" aria-labelledby="ap-layout-title">
+        <div class="ap-section-heading"><b id="ap-layout-title">Layout e componentes</b><small>As opções são independentes e funcionam juntas.</small></div>
+        <div class="ap-settings-grid">
+          <div class="ap-setting"><label for="ap_superficie">Superfícies</label><select id="ap_superficie"><option value="padrao">Equilibradas</option><option value="plana">Planas e discretas</option><option value="elevada">Cartões destacados</option></select></div>
+          <div class="ap-setting"><label for="ap_cantos">Cantos</label><select id="ap_cantos"><option value="suave">Pouco arredondados</option><option value="medio">Médios</option><option value="arredondado">Bem arredondados</option></select></div>
+          <div class="ap-setting"><label for="ap_densidade">Espaçamento</label><select id="ap_densidade"><option value="compacta">Compacto</option><option value="confortavel">Confortável</option><option value="espacosa">Espaçoso</option></select></div>
+          <div class="ap-setting"><label for="ap_capas">Formato das capas</label><select id="ap_capas"><option value="quadrada">Quadrado</option><option value="arredondada">Arredondado</option><option value="circular">Circular</option></select></div>
+          <div class="ap-setting"><label for="ap_botoes">Botões</label><select id="ap_botoes"><option value="padrao">Padrão</option><option value="contorno">Contornados</option><option value="solido">Preenchidos</option></select></div>
+          <div class="ap-setting"><label for="ap_barra">Barra inferior</label><select id="ap_barra"><option value="padrao">Ícones e nomes</option><option value="iconica">Somente ícones</option><option value="compacta">Compacta</option><option value="elevada">Fundo destacado</option></select></div>
+          <div class="ap-setting ap-setting-wide"><label for="ap_player">Tela de reprodução</label><select id="ap_player"><option value="capa">Capa grande</option><option value="compacto">Compacta</option><option value="vinil">Vinil girando</option><option value="minimal">Minimalista</option></select></div>
+        </div>
+      </section>
+
+      <section class="ap-builder-section" aria-labelledby="ap-save-title">
+        <div class="ap-section-heading"><b id="ap-save-title">Minhas combinações</b><small>Salve seus estilos favoritos para trocar quando quiser.</small></div>
+        <div class="ap-combo-save"><input id="ap_combo_nome" type="text" maxlength="24" placeholder="Nome da combinação" aria-label="Nome da combinação"><button type="button" class="p" id="ap_combo_save">Salvar estilo</button></div>
+        <div class="ap-combo-load"><select id="ap_combo_select" aria-label="Combinações salvas"><option value="">Nenhuma combinação salva</option></select><button type="button" id="ap_combo_apply">Aplicar</button><button type="button" id="ap_combo_delete" aria-label="Excluir combinação selecionada">Excluir</button></div>
+      </section>
+
+      <div class="ap-builder-section">
+        <div class="ap-section-heading"><b>Barra de navegação</b><small>Personalize a ordem das abas sem remover nenhuma delas.</small></div>
+        <div id="ap_nav" class="ap-nav"></div>
+      </div>
+      <div class="row ap-reset-row"><button type="button" id="ap_reset"><svg class="ic"><use href="#i-repeat"/></svg>Restaurar aparência padrão</button><span id="ap_st" class="mut g" role="status" aria-live="polite"></span></div>
     </div>
     <div class="card cfg-intro">
       <div class="gp"><svg class="ic"><use href="#i-cfg"/></svg><h2>Preferências do aplicativo</h2></div>
@@ -906,7 +1028,11 @@
 </div>
 
   <div id="tab-sis" class="panel hide">
-    <div class="more-hero"><span class="more-kicker">VYBE · SISTEMA</span><h2>Atualizações, aparelhos e conta.</h2></div>
+    <header class="pro-page-head system-screen-head">
+      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / SISTEMA</div>
+      <h1>Seu VYBE em dia.</h1>
+      <p>Atualizações, sincronização, privacidade e informações do aplicativo.</p>
+    </header>
     <div class="card" id="update-card">
       <div class="gp"><svg class="ic"><use href="#i-download"/></svg><h2>Atualizações</h2></div>
       <p class="gd" id="up_resumo">Versão instalada: verificando…</p>
@@ -1154,12 +1280,12 @@
  </main>
 </div>
   <nav class="tabs" aria-label="Navegação principal">
-    <button type="button" data-tab="fila" class="on"><svg class="ic"><use href="#i-list"/></svg><span>Início</span></button>
-    <button type="button" data-tab="search"><svg class="ic"><use href="#i-search"/></svg><span>Buscar</span></button>
-    <button type="button" data-tab="bib"><svg class="ic"><use href="#i-lib"/></svg><span>Biblioteca</span></button>
-    <button type="button" data-tab="downloads"><svg class="ic"><use href="#i-download"/></svg><span>Downloads</span></button>
-    <button type="button" data-tab="social"><svg class="ic"><use href="#i-users"/></svg><span>Social</span></button>
-    <button type="button" data-tab="mais"><svg class="ic"><use href="#i-cfg"/></svg><span>Mais</span></button>
+    <button type="button" data-tab="fila" class="on" aria-label="Início"><svg class="ic"><use href="#i-home"/></svg><span>Início</span></button>
+    <button type="button" data-tab="search" aria-label="Buscar músicas" title="Buscar músicas"><svg class="ic"><use href="#i-search"/></svg><span>Buscar</span></button>
+    <button type="button" data-tab="bib" aria-label="Coleção"><svg class="ic"><use href="#i-lib"/></svg><span>Coleção</span></button>
+    <button type="button" data-tab="downloads" aria-label="Downloads e modo offline" title="Sua música offline"><svg class="ic"><use href="#i-download"/></svg><span>Offline</span></button>
+    <button type="button" data-tab="social" aria-label="Comunidade VYBE" title="Comunidade VYBE"><svg class="ic"><use href="#i-users"/></svg><span>Social</span></button>
+    <button type="button" data-tab="mais" aria-label="Mais opções"><svg class="ic"><use href="#i-cfg"/></svg><span>Mais</span></button>
   </nav>
 </div>
 

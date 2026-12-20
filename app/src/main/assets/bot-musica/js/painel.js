@@ -22,7 +22,7 @@ const fmt = s => s ? Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(
 const ic = (n, c='') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const thumb = id => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/mqdefault.jpg';
 const cover = (id, c='') => `<div class="cv ${c}">${ic('disc','ph')}<img src="${thumb(id)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`;
-let plTracksAtual = [], OVTOKEN = '', logado = false, results = [], descobertas = [], lib = [], filtro = 'historico', seqAtual = null, S = null, favs = new Set(), prevCon = null, sigL = '', plKey = null, sbBoundToken = '', activePlaylistId = null, activePlaylistName = '', activePlaylistModes = {shuffle:false,repeat_playlist:false,repeat_track:false}, lastImportSync = 0, searchFilter = 'all', plAddMode = false, plAddVids = new Set();
+let plTracksAtual = [], OVTOKEN = '', logado = false, results = [], descobertas = [], recommendations = [], lib = [], filtro = 'historico', seqAtual = null, S = null, favs = new Set(), prevCon = null, sigL = '', plKey = null, sbBoundToken = '', activePlaylistId = null, activePlaylistName = '', activePlaylistModes = {shuffle:false,repeat_playlist:false,repeat_track:false}, lastImportSync = 0, searchFilter = 'all', plAddMode = false, plAddVids = new Set();
 const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const auEl = $('#au');
 // No Android o áudio toca no player nativo (Media3/ExoPlayer), não no WebView:
@@ -162,7 +162,7 @@ const cardLibPlaylist = (f, i) => {
 };
 const cardLib = (f, i) => plAddMode ? cardLibPlaylist(f, i) : `<article class="mc" data-vid="${esc(f.id)}">${cover(f.id, filtro === 'todas' ? '' : 's')}
   <div class="mc-b"><b class="mc-t" title="${esc(f.titulo)}">${esc(f.titulo)}</b><span class="mc-a" title="${esc(f.artista||'')}">${esc(f.artista||'')}</span><div class="mc-m">${chips(f)}<span class="chip">${ic('disc')}${f.tocadas}x</span></div></div>
-  <div class="mc-x">${favBtn(f.id)}<button class="ib" data-radio="${i}" aria-label="Tocar rádio de ${esc(f.artista || f.titulo)}" title="Rádio deste artista">${ic('disc')}</button><button class="ib naogostei" data-naogostei="${esc(f.id)}" aria-label="Não gostei de ${esc(f.titulo)}" title="Não gostei: some das sugestões">${ic('x')}</button><button class="ib add" data-lib="${i}" aria-label="Adicionar à fila" title="Adicionar à fila">${ic('plus')}</button>${activePlaylistId ? `<button class="ib" data-pladd="${i}" aria-label="Adicionar à playlist" title="Adicionar à playlist">${ic('list-plus')}</button>` : ''}</div></article>`;
+  <div class="mc-x">${favBtn(f.id)}<button class="ib" data-radio="${i}" aria-label="Tocar rádio de ${esc(f.artista || f.titulo)}" title="Rádio deste artista">${ic('disc')}</button><button class="ib add" data-lib="${i}" aria-label="Adicionar à fila" title="Adicionar à fila">${ic('plus')}</button>${activePlaylistId ? `<button class="ib" data-pladd="${i}" aria-label="Adicionar à playlist" title="Adicionar à playlist">${ic('list-plus')}</button>` : ''}</div></article>`;
 
 function marcar() {
   if (!S) return;
@@ -196,7 +196,11 @@ function renderPlayer(s) {
   const a = s.atual, pl = $('#player');
   pl.classList.toggle('idle', !a);
   pl.classList.toggle('playing', !!a && s.tocando && !s.pausado);
+  const emReproducao = !!a && s.tocando && !s.pausado;
   $('#vybe-fullplayer')?.classList.toggle('tocando', !!a && s.tocando && !s.pausado);
+  const estadoPlayer = !a ? 'AGUARDANDO MÚSICA' : emReproducao ? 'TOCANDO AGORA' : s.pausado ? 'PAUSADO' : 'PRONTO PARA TOCAR';
+  const rotuloPlayer = $('#vfp-state-label');
+  if (rotuloPlayer) rotuloPlayer.textContent = estadoPlayer;
   const k = a ? a.id : '';
   if (k !== plKey) {
     plKey = k;
@@ -360,7 +364,7 @@ async function iniciar() {
   omPreencher(eu.ovm || {}); $('#ompv').removeAttribute('src');
   $('#om_url').textContent = o + '/overlay/' + eu.overlay + '/musicas'; $('#bomcopy').dataset.copy = o + '/overlay/' + eu.overlay + '/musicas';
   seqAtual = null;
-  loadFavs(); loadRecoPrefs(); loadRecommendations(); loadDescobertas(); loadDownloads(); loadHomeShelves(); refresh(); carregarConvites(); carregarAtualizacoes(false);
+  loadFavs(); await loadRecoPrefs(); loadRecommendations(true); loadDescobertas(); loadHomeShelves(); loadDownloads(); refresh(); carregarConvites(); carregarAtualizacoes(false);
   ligarTagsAdmin(); carregarTagsAdmin();
   verificarAtualizacaoObrigatoria();
   if (window.TikMusicAuth) sincronizar().then(x => { if (x.ok) { loadFavs(); loadLib(); loadPlaylists(); } else if (x.erro) console.warn('[Supabase]', x.erro); }).catch(e => console.warn('[Supabase sync]', e));
@@ -644,7 +648,9 @@ function sincronizarAudio(s) {
       const jaNoPlayer = PLAYER_NATIVO && window.VybePlayer.seqCarregado
         && Number(window.VybePlayer.seqCarregado()) === s.seq;
       if (PLAYER_NATIVO && au.definirMetadados) au.definirMetadados(s.atual);
-      loadRecommendations();
+      // A troca de faixa acabou de gerar novos sinais para o perfil automático;
+      // atualiza a seleção sem esperar o cache visual de 45 segundos.
+      loadRecommendations(true);
       if(autoDownload && !dlInfo[s.atual.id]) setTimeout(()=>baixarAutomatico(s.atual),250);
       // Retomada (1.9.1): o servidor guarda o segundo em que o app foi fechado.
       const posInicial = Number(s.pos_seq) === Number(s.seq) ? Number(s.pos || 0) : 0;
@@ -690,6 +696,7 @@ async function refresh() {
   let s;
   try { s = await api('/api/estado'); } catch { return; }
   S = s;
+  renderHomeInteligente();
   sincronizarAudio(s);
   if (!$(PSHEET).classList.contains('hide')) pintarPlayerSheet(s);
   const c = $('#con');
@@ -714,6 +721,8 @@ async function refresh() {
 async function loadPlaylists() {
   try {
     const rows = await api('/api/playlists');
+    const statPlaylists = $('#library-stat-playlists');
+    if (statPlaylists) statPlaylists.textContent = String(Array.isArray(rows) ? rows.length : 0);
     const palettes = ['mint','violet','blue','amber','rose','teal'];
     $('#pl_list').innerHTML = rows.length ? rows.map((p,i) => `<article class="playlist-row ${activePlaylistId === p.id ? 'selected' : ''}">
       <button class="playlist-row-open" data-plsel="${esc(p.id)}" type="button" aria-label="Abrir playlist ${esc(p.nome)}">
@@ -1226,6 +1235,24 @@ $('#ftray-list').addEventListener('pointercancel', soltarArrastoFila);
 
 const LIB_TITULOS = {todas: 'Músicas da coleção', historico: 'Recentes', favoritas: 'Favoritas',
   mais_tocadas: 'Mais tocadas', esquecidas: 'Esquecidas', nunca_tocadas: 'Nunca tocadas', baixadas: 'Baixadas'};
+
+async function loadLibraryStats() {
+  const total = $('#library-total-tracks');
+  const favoritas = $('#library-stat-favorites');
+  const reproducoes = $('#library-stat-plays');
+  if (!total && !favoritas && !reproducoes) return;
+  try {
+    const stats = await api('/api/stats');
+    if (!stats || stats.ok === false) throw new Error('Resumo indisponível');
+    if (total) total.textContent = Number(stats.biblioteca || 0).toLocaleString('pt-BR');
+    if (favoritas) favoritas.textContent = Number(stats.favoritas || 0).toLocaleString('pt-BR');
+    if (reproducoes) reproducoes.textContent = Number(stats.tocadas || 0).toLocaleString('pt-BR');
+  } catch {
+    if (total) total.textContent = '—';
+    if (favoritas) favoritas.textContent = '—';
+    if (reproducoes) reproducoes.textContent = '—';
+  }
+}
 
 async function loadLib() {
   const titulo = $('#library-tracks-title');
@@ -1796,11 +1823,15 @@ function navigateTab(tab, {history=true, scroll=true} = {}) {
   }
   if (tab === 'bib') {
     $('#library-tracks-card').style.display='none'; $('#library-playlists-card').style.display='block';
-    $$('.library-seg button, .smart-chips button').forEach(x=>x.classList.toggle('on',x.dataset.libraryView==='playlists'));
-    loadLib(); loadPlaylists();
+    $$('.library-seg button, .smart-chips button').forEach(x=>{
+      const ativo = x.dataset.libraryView === 'playlists';
+      x.classList.toggle('on', ativo);
+      if (x.matches('.library-seg button[role="tab"]')) x.setAttribute('aria-selected', String(ativo));
+    });
+    loadLibraryStats(); loadLib(); loadPlaylists();
   }
   if (tab === 'downloads') { loadDownloads(); loadEspaco(); atualizarModoOfflineUI(); verificarSpotDL(); }
-  if (tab === 'fila') { loadRecommendations(); loadDescobertas(); loadHomeShelves(); }
+  if (tab === 'fila') { loadHomeShelves(); loadRecommendations(); loadDescobertas(); }
   if (tab === 'ov') {
     if (!$('#ompv').getAttribute('src')) $('#ompv').src = '/overlay/' + OVTOKEN + '/musicas?preview=1';
     requestAnimationFrame(omEscala); setTimeout(omEscala, 60);
@@ -1882,6 +1913,22 @@ document.addEventListener('click', async e => {
   if (b.id === 'bcriar') return entrar('/api/registrar', b);
   if (!logado) return;
   const d = b.dataset;
+  if (d.homeplay !== undefined) {
+    const id = String(d.homeplay || '');
+    if (!id) return;
+    b.disabled = true;
+    try { await tocarAgora(id); toast('Reprodução iniciada'); }
+    catch (err) { toast(err.message || 'Não foi possível reproduzir.', 'err'); }
+    finally { b.disabled = false; }
+    return;
+  }
+  if (d.homeMode !== undefined) { await salvarRecoPrefs({modo:d.homeMode}); return; }
+  if (b.id === 'home-smart-more') {
+    if (recommendations.length) $('#recommendations')?.scrollIntoView({behavior:'smooth',block:'start'});
+    else { navigateTab('search'); $('#q')?.focus(); }
+    return;
+  }
+  if (b.id === 'home-reco-queue') { await enfileirarSelecaoPersonalizada(b); return; }
   if (d.dl !== undefined) { baixarManual(b, d.dl); return; }
   if (b.id === 'bpl_download_all') { await baixarPlaylistInteira(b); return; }
   if (b.id === 'bcache') {
@@ -1915,10 +1962,55 @@ document.addEventListener('click', async e => {
   if (b.dataset.plmenu !== undefined) { const panel=$(`[data-plmenu-panel="${b.dataset.plmenu}"]`); const opening=panel.classList.contains('hide'); $$('.playlist-menu').forEach(x=>x.classList.add('hide')); $$('.playlist-menu-toggle').forEach(x=>x.setAttribute('aria-expanded','false')); if(opening){panel.classList.remove('hide');b.setAttribute('aria-expanded','true');} return; }
   if (b.id === 'bpl_menu_toggle') { const panel = $('#pl_menu'); if (!panel) return; const abrir = panel.classList.contains('hide'); panel.classList.toggle('hide', !abrir); b.setAttribute('aria-expanded', String(abrir)); return; }
   if (b.dataset.plclose !== undefined) { activePlaylistId=null; plTracksAtual=[]; $('#pl_menu')?.classList.add('hide'); $('#bpl_menu_toggle')?.setAttribute('aria-expanded','false'); $('#playlist-add-mode-head').classList.add('hide'); $('#library-tracks-title').classList.remove('hide'); $('#library-tracks-card').style.display='none'; $('#library-playlists-card').style.display='block'; navigateTab('bib'); await loadPlaylists(); return; }
-  if (b.dataset.f !== undefined) { filtro=b.dataset.f; $('#library-playlists-card').style.display='none'; $('#library-tracks-card').style.display='block'; $$('.library-seg button, .smart-chips button').forEach(x=>x.classList.toggle('on',x===b)); await loadLib(); return; }
-  if (b.dataset.libraryView !== undefined) { filtro='historico'; activePlaylistId=null; plTracksAtual=[]; $$('.library-seg button, .smart-chips button').forEach(x=>x.classList.toggle('on',x===b)); navigateTab('bib'); return; }
+  if (b.dataset.f !== undefined) { filtro=b.dataset.f; $('#library-playlists-card').style.display='none'; $('#library-tracks-card').style.display='block'; $$('.library-seg button, .smart-chips button').forEach(x=>{const ativo=x===b;x.classList.toggle('on',ativo);if(x.matches('.library-seg button[role="tab"]'))x.setAttribute('aria-selected',String(ativo));}); await loadLib(); return; }
+  if (b.dataset.libraryView !== undefined) { filtro='historico'; activePlaylistId=null; plTracksAtual=[]; $$('.library-seg button, .smart-chips button').forEach(x=>{const ativo=x===b;x.classList.toggle('on',ativo);if(x.matches('.library-seg button[role="tab"]'))x.setAttribute('aria-selected',String(ativo));}); navigateTab('bib'); return; }
   try {
-    if (d.mix !== undefined) { await createAutoMix(d.mix); }
+    if (d.recomais !== undefined) {
+      const f = recommendations[Number(d.recomais)];
+      if (!f) throw new Error('Recomendação indisponível.');
+      await recoFeedback(f.id, 'mais_como_isto', f.artista);
+      recoUltimaAtualizacao = 0; await loadRecommendations(true);
+      toast('O VYBE vai priorizar músicas parecidas.');
+    }
+    else if (d.reconao !== undefined) {
+      const f = recommendations[Number(d.reconao)];
+      if (!f) throw new Error('Recomendação indisponível.');
+      await recoFeedback(f.id, 'nao_gostei', f.artista);
+      recommendations = recommendations.filter(x => x.id !== f.id);
+      renderRecommendations(); recoUltimaAtualizacao = 0; await loadRecommendations(true);
+      toast('Anotado. Essa música perde prioridade.');
+    }
+    else if (d.desconao !== undefined) {
+      const f = descobertas[Number(d.desconao)];
+      if (!f) throw new Error('Descoberta indisponível.');
+      await recoFeedback(f.id, 'nao_gostei', f.artista);
+      descobertas = descobertas.filter(x => x.id !== f.id); renderDescobertas();
+      toast('Descoberta dispensada.');
+    }
+    else if (d.recadd !== undefined) {
+      const f = recommendations[Number(d.recadd)];
+      if (!f) throw new Error('Recomendação indisponível.');
+      const r = await api('/api/add', {id:f.id,titulo:f.titulo,artista:f.artista,duracao:f.duracao});
+      if (!r.ok) throw new Error(r.erro || r.msg || 'Não foi possível adicionar à fila.');
+      b.classList.add('done'); b.innerHTML = ic('check'); toast(r.msg || 'Adicionada à fila');
+    }
+    else if (d.descadd !== undefined) {
+      const f = descobertas[Number(d.descadd)];
+      if (!f) throw new Error('Descoberta indisponível.');
+      const r = await api('/api/add', {id:f.id,titulo:f.titulo,artista:f.artista,duracao:f.duracao});
+      if (!r.ok) throw new Error(r.erro || r.msg || 'Não foi possível adicionar à fila.');
+      toast(r.msg || 'Descoberta adicionada à fila'); loadDescobertas(true);
+    }
+    else if (d.recoban !== undefined) {
+      await recoFeedback('', 'desbanir_artista', d.recoban);
+      await loadRecoPrefs(); recoUltimaAtualizacao = 0; await loadRecommendations(true);
+      toast('Artista liberado para novas sugestões.');
+    }
+    else if (d.recocoldadd !== undefined) { await adicionarSemente(d.recocoldadd); }
+    else if (d.recocoldsem !== undefined) {
+      await salvarRecoPrefs({sementes:(recoPrefs.sementes || []).filter(x => x !== d.recocoldsem)});
+    }
+    else if (d.mix !== undefined) { await createStyleMix(d.mix); }
     else if (d.plcover !== undefined) { const picker=$('#playlist-cover-picker'); picker.dataset.playlist=d.plcover; picker.value=''; picker.click(); }
     else if (b.id === 'bpl_create') { const nome=$('#pl_name').value.trim(); if(!nome) throw new Error('Digite o nome da playlist.'); const r=await api('/api/playlists',{nome}); if(!r.ok) throw new Error(r.erro||'Falha ao criar playlist'); $('#pl_name').value=''; $('#pl-create-form').classList.add('hide'); await sincronizar().catch(()=>{}); await loadPlaylists(); toast('Playlist criada'); }
     else if (d.add !== undefined || d.lib !== undefined) {
@@ -1927,13 +2019,6 @@ document.addEventListener('click', async e => {
       if (r.ok) { b.classList.add('done'); b.innerHTML = ic('check'); }
     }
     else if (d.radio !== undefined) { await iniciarRadio(+d.radio); }
-    else if (d.naogostei !== undefined) {
-      const vid = d.naogostei;
-      const r = await api('/api/faixas/' + encodeURIComponent(vid) + '/feedback', {gostei: false});
-      if (!r.ok) throw new Error(r.erro || 'Não foi possível registrar.');
-      b.classList.add('off');
-      toast('Anotado: essa música sai das sugestões.');
-    }
     else if (d.favid !== undefined) {
       const id = d.favid, on = !favs.has(id);
       on ? favs.add(id) : favs.delete(id);
@@ -1942,56 +2027,6 @@ document.addEventListener('click', async e => {
       toast(on ? 'Adicionada às favoritas' : 'Removida das favoritas');
       if (window.TikMusicAuth) sincronizar().catch(() => {});
       if (filtro === 'favoritas' && !$('#tab-bib').classList.contains('hide')) loadLib();
-    }
-    else if (d.recomais !== undefined) {
-      const f = recommendations[+d.recomais];
-      if (!f) throw new Error('Recomendação indisponível.');
-      await recoFeedback(f.id, 'mais_como_isto', f.artista);
-      toast('Anotado: mais como isto');
-    }
-    else if (d.reconao !== undefined) {
-      const f = recommendations[+d.reconao];
-      if (!f) throw new Error('Recomendação indisponível.');
-      await recoFeedback(f.id, 'nao_gostei', f.artista);
-      recommendations.splice(+d.reconao, 1);
-      renderRecommendations();
-      toast('Essa não volta tão cedo');
-    }
-    else if (d.desconao !== undefined) {
-      const f = descobertas[+d.desconao];
-      if (!f) throw new Error('Descoberta indisponível.');
-      await recoFeedback(f.id, 'nao_gostei', f.artista);
-      descobertas = descobertas.filter(x => x.id !== f.id);
-      renderDescobertas();
-      toast('Descoberta dispensada');
-    }
-    else if (d.recoban !== undefined) {
-      await recoFeedback('', 'desbanir_artista', d.recoban);
-      await loadRecoPrefs();
-      await loadRecommendations();
-      toast('Artista liberado');
-    }
-    else if (d.recocoldadd !== undefined) { await adicionarSemente(d.recocoldadd); }
-    else if (d.recocoldsem !== undefined) {
-      await salvarRecoPrefs({sementes: (recoPrefs.sementes || []).filter(x => x !== d.recocoldsem)});
-    }
-    else if (d.descadd !== undefined) {
-      const f = descobertas[+d.descadd];
-      if (!f) throw new Error('Descoberta indisponível.');
-      // descoberta ainda não está em `faixas`: quem resolve o vídeo é o /api/add
-      const r = await api('/api/add', {id: f.id, titulo: f.titulo, artista: f.artista, duracao: f.duracao});
-      if (!r.ok) throw new Error(r.erro || r.msg || 'Falha ao adicionar');
-      descobertas = descobertas.filter(x => x.id !== f.id);
-      renderDescobertas();
-      toast('Descoberta adicionada à fila');
-    }
-    else if (d.recadd !== undefined) {
-      const f = recommendations[+d.recadd];
-      if (!f) throw new Error('Recomendação indisponível.');
-      // Enfileirar não pode interromper o que está tocando: /api/tocar tocaria agora.
-      const r = await api('/api/add', {id: f.id, titulo: f.titulo, artista: f.artista, duracao: f.duracao});
-      toast(r.msg || (r.ok ? 'Adicionada à fila' : 'Não foi possível adicionar'), r.ok ? 'ok' : 'warn');
-      if (r.ok) { b.classList.add('done'); b.innerHTML = ic('check'); }
     }
     else if (d.dlplay !== undefined) { await tocarAgora(d.dlplay); document.querySelector('[data-tab="fila"]')?.click(); toast('Download enviado para reprodução'); }
     else if (d.dldel !== undefined) { const r=await api('/api/downloads/'+encodeURIComponent(d.dldel),undefined,'DELETE'); if(!r.ok) throw new Error(r.erro||'Falha ao apagar'); await loadDownloads(); await loadEspaco(); toast('Download removido'); }
@@ -2173,13 +2208,15 @@ $('#qlib').addEventListener('input', () => logado && loadLib());
 $('#vol').addEventListener('input', e => { e.target.style.setProperty('--v', e.target.value / 1.3 + '%'); $('#volv').textContent = e.target.value + '%'; });
 $('#vol').addEventListener('change', e => api('/api/volume', {v: +e.target.value}).catch(() => {}));
 $('#auto').addEventListener('change', e => api('/api/autoplay', {on: e.target.checked}).catch(() => {}));
-$('#playlist-cover-picker')?.addEventListener('change',async e=>{const file=e.target.files?.[0],id=e.target.dataset.playlist;if(!file||!id)return;if(!file.type.startsWith('image/')){toast('Escolha um arquivo de imagem.','warn');return;}try{const image=new Image();const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});image.src=source;await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;});const canvas=document.createElement('canvas');const max=420;const scale=Math.min(1,max/Math.max(image.width,image.height));canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/jpeg',0.72);if(data.length>210000){toast('A imagem ainda ficou grande; escolha uma imagem menor.','warn');return;}await updatePlaylistCover(id,data);}catch(err){toast(err.message||'Falha ao processar capa.','err');}});
-$('#rec-refresh')?.addEventListener('click',loadRecommendations);
+$('#rec-refresh')?.addEventListener('click',()=>loadRecommendations(true));
+$('#desc-refresh')?.addEventListener('click',()=>loadDescobertas(true));
 $('#reco-salvar')?.addEventListener('click',()=>salvarRecoPrefs({modo:$('#reco_modo').value,diversidade:$('#reco_diversidade').value,incluir_descobertas:$('#reco_descobertas').checked}));
-$('#reco-recomecar')?.addEventListener('click',async()=>{ if(!confirm('Zerar o que o VYBE aprendeu sobre seu gosto? Sua biblioteca e playlists não são afetadas.')) return; await salvarRecoPrefs({recomecar:true}); toast('Gosto reiniciado'); });
+$('#reco-recomecar')?.addEventListener('click',async()=>{if(!confirm('Recomeçar o aprendizado do seu gosto? Sua biblioteca, favoritos e playlists serão mantidos.'))return;await salvarRecoPrefs({recomecar:true});toast('Aprendizado reiniciado');});
 $('#reco-cold-add')?.addEventListener('click',()=>adicionarSemente(($('#reco-cold-q')?.value||'').trim()));
 $('#reco-cold-q')?.addEventListener('input',e=>buscarSementes(e.target.value));
-$('#reco-cold-q')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); adicionarSemente((e.target.value||'').trim()); } });$('#desc-refresh')?.addEventListener('click',()=>loadDescobertas(true));$('#downloads-refresh')?.addEventListener('click',loadDownloads);
+$('#reco-cold-q')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();adicionarSemente((e.target.value||'').trim());}});
+$('#playlist-cover-picker')?.addEventListener('change',async e=>{const file=e.target.files?.[0],id=e.target.dataset.playlist;if(!file||!id)return;if(!file.type.startsWith('image/')){toast('Escolha um arquivo de imagem.','warn');return;}try{const image=new Image();const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});image.src=source;await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;});const canvas=document.createElement('canvas');const max=420;const scale=Math.min(1,max/Math.max(image.width,image.height));canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/jpeg',0.72);if(data.length>210000){toast('A imagem ainda ficou grande; escolha uma imagem menor.','warn');return;}await updatePlaylistCover(id,data);}catch(err){toast(err.message||'Falha ao processar capa.','err');}});
+$('#downloads-refresh')?.addEventListener('click',loadDownloads);
 $('#downloads-verificar')?.addEventListener('click',verificarDownloads);
 $('#downloads-limpar-lixo')?.addEventListener('click',limparRestosDownloads);
 $('#ftray-retentar')?.addEventListener('click',()=>retentarFalhas());
@@ -2189,7 +2226,15 @@ $('.top-gear')?.addEventListener('click',()=>navigateTab('cfg'));
 $('#auto-download')?.addEventListener('change',e=>{autoDownload=e.target.checked;localStorage.setItem('tm_auto_download',autoDownload?'1':'0');toast(autoDownload?'Download automático ativado':'Download automático desativado');if(autoDownload&&S?.atual)setTimeout(()=>baixarAutomatico(S.atual),150);});
 $('#spotdl-auto')?.addEventListener('change',e=>{spotdlAuto=e.target.checked;localStorage.setItem('tm_spotdl_auto',spotdlAuto?'1':'0');toast(spotdlAuto?'Downloads vão preferir o serviço SpotDL quando configurado':'Downloads usam o Spotify + YouTube do próprio app');});
 $('#live-mode')?.addEventListener('change',e=>{liveMode=e.target.checked;localStorage.setItem('tm_live_mode',liveMode?'1':'0');applyLiveMode();toast(liveMode?'Ferramentas de live ativadas':'Ferramentas de live ocultadas');});
-$('#palette-select')?.addEventListener('change',e=>setPalette(e.target.value));
+$('#palette-select')?.addEventListener('change', e => {
+  setPalette(e.target.value);
+  renderAppearancePreview();
+});
+$('#ap_cor_personalizada')?.addEventListener('input', e => setCustomAccent(e.target.value));
+$('#ap_cor_personalizada')?.addEventListener('change', e => {
+  setCustomAccent(e.target.value);
+  toast('Cor personalizada aplicada');
+});
 
 /* ---------- atualizações ---------- */
 const VERSAO_LOCAL = (() => { try { return window.VybeApp ? JSON.parse(VybeApp.versao()) : null; } catch (e) { return null; } })();
@@ -2730,7 +2775,7 @@ function exportarCSV(nome, itens) {
 }
 /* ----- download MANUAL: só começa quando o usuário clica; o streaming não é afetado ----- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let recommendations = [], savedDownloads = [], autoDownload = localStorage.getItem('tm_auto_download') === '1', spotdlAuto = localStorage.getItem('tm_spotdl_auto') === '1', autoDlCooldown = {}, liveMode = localStorage.getItem('tm_live_mode') === '1';
+let savedDownloads = [], autoDownload = localStorage.getItem('tm_auto_download') === '1', spotdlAuto = localStorage.getItem('tm_spotdl_auto') === '1', autoDlCooldown = {}, liveMode = localStorage.getItem('tm_live_mode') === '1';
 const PALETTES = {
   spotify:{ac:'#1ed760',ac2:'#1ed760',ok:'#1ed760',onac:'#04150a',acglow:'rgba(30,215,96,.28)'},
   lime:{ac:'#b8f34a',ac2:'#b8f34a',ok:'#b8f34a',onac:'#101a03',acglow:'rgba(184,243,74,.26)'},
@@ -2738,17 +2783,66 @@ const PALETTES = {
   blue:{ac:'#4da6ff',ac2:'#4da6ff',ok:'#4da6ff',onac:'#03121f',acglow:'rgba(77,166,255,.28)'},
   orange:{ac:'#ff8a3d',ac2:'#ff8a3d',ok:'#ff8a3d',onac:'#1c0d02',acglow:'rgba(255,138,61,.28)'},
   pink:{ac:'#ff6bcb',ac2:'#ff6bcb',ok:'#ff6bcb',onac:'#1d0616',acglow:'rgba(255,107,203,.28)'},
-  rosa:{ac:'#ff2e93',ac2:'#ff5cae',ok:'#ff2e93',onac:'#fff',acglow:'rgba(255,46,147,.3)'},
+  rosa:{ac:'#ff2e93',ac2:'#ff5cae',ok:'#ff2e93',onac:'#101010',acglow:'rgba(255,46,147,.3)'},
   violeta:{ac:'#9d6bff',ac2:'#7c4dff',ok:'#9d6bff',onac:'#0f0724',acglow:'rgba(157,107,255,.28)'},
   turquesa:{ac:'#2fd4c6',ac2:'#22b8ab',ok:'#2fd4c6',onac:'#031715',acglow:'rgba(47,212,198,.26)'},
   menta:{ac:'#6ee7b7',ac2:'#34d399',ok:'#6ee7b7',onac:'#04231a',acglow:'rgba(110,231,183,.26)'},
-  red:{ac:'#ff5c5c',ac2:'#ff5c5c',ok:'#ff5c5c',onac:'#fff',acglow:'rgba(255,92,92,.28)'},
+  red:{ac:'#ff5c5c',ac2:'#ff5c5c',ok:'#ff5c5c',onac:'#101010',acglow:'rgba(255,92,92,.28)'},
   cyan:{ac:'#35d6e8',ac2:'#35d6e8',ok:'#35d6e8',onac:'#03171a',acglow:'rgba(53,214,232,.26)'},
   gold:{ac:'#ffd166',ac2:'#ffd166',ok:'#ffd166',onac:'#1d1403',acglow:'rgba(255,209,102,.26)'},
-  coral:{ac:'#ff2e4d',ac2:'#ff5c78',ok:'#3ddc97',onac:'#fff',acglow:'rgba(255,46,77,.32)'},
+  coral:{ac:'#ff2e4d',ac2:'#ff5c78',ok:'#3ddc97',onac:'#101010',acglow:'rgba(255,46,77,.32)'},
 };
-function setPalette(name){const p=PALETTES[name]||PALETTES.spotify;Object.entries(p).forEach(([k,v])=>document.documentElement.style.setProperty('--'+k,v));localStorage.setItem('tm_palette',name);if($('#palette-select'))$('#palette-select').value=name;}
-/* ---------- aparência (tema, fonte, ícones, animações, player, barra) ---------- */
+function hexToRgb(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || ''));
+  return m ? {r:parseInt(m[1],16),g:parseInt(m[2],16),b:parseInt(m[3],16)} : null;
+}
+function luminanciaCor({r,g,b}) {
+  const linear = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+  return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
+}
+function contrasteCor(a, b) {
+  const hi = Math.max(a, b), lo = Math.min(a, b);
+  return (hi + .05) / (lo + .05);
+}
+function aplicarCorPersonalizada(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return false;
+  const l = luminanciaCor(rgb);
+  const branco = contrasteCor(1, l), escuro = contrasteCor(0, l);
+  const onac = branco >= escuro ? '#ffffff' : '#101510';
+  const glow = `rgba(${rgb.r},${rgb.g},${rgb.b},.24)`;
+  const raiz = document.documentElement;
+  raiz.style.setProperty('--ac', hex);
+  raiz.style.setProperty('--ac2', hex);
+  raiz.style.setProperty('--ok', hex);
+  raiz.style.setProperty('--onac', onac);
+  raiz.style.setProperty('--acglow', glow);
+  raiz.style.removeProperty('--acgrad');
+  return true;
+}
+function setCustomAccent(hex) {
+  if (!aplicarCorPersonalizada(hex)) return;
+  localStorage.setItem('vybe_cor_personalizada', hex.toLowerCase());
+  localStorage.setItem('tm_palette', 'custom');
+  const select = $('#palette-select'); if (select) select.value = 'custom';
+  const color = $('#ap_cor_personalizada'); if (color) color.value = hex;
+  renderAppearancePreview();
+}
+function setPalette(name) {
+  if (name === 'custom') {
+    const custom = localStorage.getItem('vybe_cor_personalizada') || '#1ed760';
+    aplicarCorPersonalizada(custom);
+    localStorage.setItem('tm_palette', 'custom');
+  } else {
+    const p = PALETTES[name] || PALETTES.spotify;
+    Object.entries(p).forEach(([k,v]) => document.documentElement.style.setProperty('--' + k, v));
+    localStorage.setItem('tm_palette', PALETTES[name] ? name : 'spotify');
+  }
+  if ($('#palette-select')) $('#palette-select').value = PALETTES[name] || name === 'custom' ? name : 'spotify';
+  const picker = $('#ap_cor_personalizada');
+  if (picker) picker.value = localStorage.getItem('vybe_cor_personalizada') || '#1ed760';
+}
+/* ---------- aparência modular: cada eixo pode ser combinado com os demais ---------- */
 const APARENCIA = {
   tema: ['escuro', 'roxo', 'oled', 'meia-noite', 'floresta', 'vinho', 'grafite',
          'rosa', 'magenta', 'oceano', 'indigo', 'esmeralda', 'cafe',
@@ -2757,13 +2851,62 @@ const APARENCIA = {
   icones: ['padrao', 'fina', 'grossa'],
   anim: ['completa', 'reduzida', 'desligada'],
   player: ['capa', 'compacto', 'vinil', 'minimal'],
+  superficie: ['padrao', 'plana', 'elevada'],
+  cantos: ['medio', 'suave', 'arredondado'],
+  densidade: ['confortavel', 'compacta', 'espacosa'],
+  texto: ['padrao', 'compacto', 'amplo'],
+  capas: ['arredondada', 'quadrada', 'circular'],
+  botoes: ['padrao', 'contorno', 'solido'],
+  barra: ['padrao', 'iconica', 'compacta', 'elevada'],
 };
-const NAV_NOMES = {fila: 'Início', search: 'Buscar', bib: 'Biblioteca', downloads: 'Downloads', mais: 'Mais'};
+const NAV_NOMES = {fila: 'Início', search: 'Buscar', bib: 'Biblioteca', downloads: 'Downloads', social: 'Social', mais: 'Mais'};
+const PALETTE_NOMES = {
+  spotify:'Verde VYBE', coral:'Coral', lime:'Lima', menta:'Menta', purple:'Roxo', violeta:'Violeta',
+  blue:'Azul', cyan:'Ciano', turquesa:'Turquesa', orange:'Laranja', gold:'Dourado', pink:'Rosa',
+  rosa:'Rosa vivo', red:'Vermelho', custom:'Minha cor'
+};
+const AP_PRESETS = {
+  vybe:{nome:'VYBE clássico',palette:'spotify',config:{tema:'escuro',fonte:'sistema',icones:'padrao',anim:'completa',player:'capa',superficie:'padrao',cantos:'medio',densidade:'confortavel',texto:'padrao',capas:'arredondada',botoes:'padrao',barra:'padrao'}},
+  oceano:{nome:'Oceano',palette:'cyan',config:{tema:'meia-noite',fonte:'sistema',icones:'fina',anim:'reduzida',player:'capa',superficie:'elevada',cantos:'arredondado',densidade:'confortavel',texto:'padrao',capas:'arredondada',botoes:'contorno',barra:'padrao'}},
+  floresta:{nome:'Floresta',palette:'menta',config:{tema:'floresta',fonte:'arredondada',icones:'padrao',anim:'completa',player:'vinil',superficie:'padrao',cantos:'arredondado',densidade:'confortavel',texto:'padrao',capas:'arredondada',botoes:'padrao',barra:'elevada'}},
+  lavanda:{nome:'Lavanda',palette:'violeta',config:{tema:'lavanda',fonte:'arredondada',icones:'fina',anim:'reduzida',player:'compacto',superficie:'plana',cantos:'arredondado',densidade:'espacosa',texto:'amplo',capas:'arredondada',botoes:'contorno',barra:'padrao'}},
+  areia:{nome:'Areia',palette:'gold',config:{tema:'areia',fonte:'serifada',icones:'fina',anim:'reduzida',player:'minimal',superficie:'plana',cantos:'suave',densidade:'confortavel',texto:'padrao',capas:'quadrada',botoes:'contorno',barra:'compacta'}},
+  oled:{nome:'OLED',palette:'lime',config:{tema:'oled',fonte:'sistema',icones:'grossa',anim:'desligada',player:'compacto',superficie:'plana',cantos:'suave',densidade:'compacta',texto:'compacto',capas:'quadrada',botoes:'solido',barra:'iconica'}},
+  vinho:{nome:'Vinho',palette:'pink',config:{tema:'vinho',fonte:'serifada',icones:'padrao',anim:'completa',player:'vinil',superficie:'elevada',cantos:'arredondado',densidade:'espacosa',texto:'amplo',capas:'circular',botoes:'padrao',barra:'elevada'}},
+  cafe:{nome:'Café',palette:'gold',config:{tema:'cafe',fonte:'condensada',icones:'fina',anim:'reduzida',player:'capa',superficie:'padrao',cantos:'suave',densidade:'confortavel',texto:'padrao',capas:'quadrada',botoes:'contorno',barra:'compacta'}}
+};
 function apValor(chave) {
   const salvo = localStorage.getItem('vybe_' + chave) || '';
   return APARENCIA[chave].includes(salvo) ? salvo : APARENCIA[chave][0];
 }
 const TEMAS_CLAROS = new Set(['claro', 'areia', 'lavanda', 'rosa-claro', 'menta']);
+function aparenciaAtual() {
+  const atual = {};
+  Object.keys(APARENCIA).forEach(k => atual[k] = apValor(k));
+  atual.palette = localStorage.getItem('tm_palette') || 'spotify';
+  atual.customColor = localStorage.getItem('vybe_cor_personalizada') || '#1ed760';
+  atual.nav = navOrdem();
+  return atual;
+}
+function renderAppearancePreview() {
+  const preview = $('#ap-preview');
+  if (!preview) return;
+  const atual = aparenciaAtual();
+  const temaEl = $('#ap_tema');
+  const temaNome = temaEl?.selectedOptions?.[0]?.textContent || atual.tema;
+  const corNome = PALETTE_NOMES[atual.palette] || PALETTE_NOMES.spotify;
+  const subtitle = $('#ap-preview-subtitle');
+  if (subtitle) subtitle.textContent = `${temaNome} · ${corNome} · ${atual.densidade === 'compacta' ? 'compacto' : atual.densidade === 'espacosa' ? 'espaçoso' : 'confortável'}`;
+  const title = $('#ap-preview-title');
+  if (title) title.textContent = atual.player === 'minimal' ? 'Visual minimalista' : atual.player === 'vinil' ? 'Estilo vinil' : atual.player === 'compacto' ? 'Player compacto' : 'Seu espaço musical';
+  Object.entries(AP_PRESETS).forEach(([id,preset]) => {
+    const btn = document.querySelector(`[data-ap-preset="${id}"]`);
+    if (!btn) return;
+    const ativo = preset.palette === atual.palette && Object.entries(preset.config).every(([k,v]) => atual[k] === v);
+    btn.classList.toggle('is-active', ativo);
+    btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+  });
+}
 function aplicarAparencia() {
   const raiz = document.documentElement, vfp = $('#vybe-fullplayer');
   const tema = apValor('tema');
@@ -2772,16 +2915,100 @@ function aplicarAparencia() {
   raiz.dataset.fonte = apValor('fonte');
   raiz.dataset.icones = apValor('icones');
   raiz.dataset.anim = apValor('anim');
+  raiz.dataset.superficie = apValor('superficie');
+  raiz.dataset.cantos = apValor('cantos');
+  raiz.dataset.densidade = apValor('densidade');
+  raiz.dataset.texto = apValor('texto');
+  raiz.dataset.capas = apValor('capas');
+  raiz.dataset.botoes = apValor('botoes');
+  raiz.dataset.barra = apValor('barra');
+  raiz.style.colorScheme = TEMAS_CLAROS.has(tema) ? 'light' : 'dark';
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) { const bg = getComputedStyle(raiz).getPropertyValue('--bg').trim(); if (bg) metaTheme.content = bg; }
   if (vfp) {
     [...vfp.classList].filter(c => c.startsWith('estilo-')).forEach(c => vfp.classList.remove(c));
     vfp.classList.add('estilo-' + apValor('player'));
   }
   Object.keys(APARENCIA).forEach(chave => { const el = $('#ap_' + chave); if (el) el.value = apValor(chave); });
+  const picker = $('#ap_cor_personalizada'); if (picker) picker.value = localStorage.getItem('vybe_cor_personalizada') || '#1ed760';
+  const palette = $('#palette-select'); if (palette) palette.value = localStorage.getItem('tm_palette') || 'spotify';
+  renderAppearancePreview();
 }
 function salvarAparencia(chave, valor) {
   if (!APARENCIA[chave] || !APARENCIA[chave].includes(valor)) return;
   localStorage.setItem('vybe_' + chave, valor);
   aplicarAparencia();
+  const status = $('#ap_st'); if (status) status.textContent = 'Preferência aplicada automaticamente.';
+}
+function aplicarPresetAparencia(id, avisar = true) {
+  const preset = AP_PRESETS[id]; if (!preset) return;
+  Object.entries(preset.config).forEach(([k,v]) => localStorage.setItem('vybe_' + k, v));
+  localStorage.setItem('tm_palette', preset.palette);
+  setPalette(preset.palette);
+  aplicarAparencia();
+  const status = $('#ap_st'); if (status) status.textContent = `${preset.nome} aplicado. Você pode alterar qualquer opção depois.`;
+  if (avisar) toast(`${preset.nome} aplicado`);
+}
+function combosAparenciaSalvas() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('vybe_appearance_combos') || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch { return {}; }
+}
+function renderCombosAparencia() {
+  const select = $('#ap_combo_select'); if (!select) return;
+  const anterior = select.value;
+  const combos = combosAparenciaSalvas();
+  select.replaceChildren();
+  const nomes = Object.keys(combos).slice(0,8);
+  const placeholder = document.createElement('option');
+  placeholder.value = ''; placeholder.textContent = nomes.length ? 'Escolha um estilo salvo' : 'Nenhuma combinação salva';
+  select.appendChild(placeholder);
+  nomes.forEach(nome => { const opt = document.createElement('option'); opt.value = nome; opt.textContent = nome; select.appendChild(opt); });
+  if (nomes.includes(anterior)) select.value = anterior;
+}
+function salvarComboAparencia() {
+  const campo = $('#ap_combo_nome');
+  const nome = (campo?.value || '').trim().replace(/\s+/g, ' ').slice(0,24);
+  if (!nome) { toast('Digite um nome para a combinação.', 'warn'); campo?.focus(); return; }
+  if (['__proto__', 'prototype', 'constructor'].includes(nome.toLowerCase())) { toast('Escolha outro nome para a combinação.', 'warn'); return; }
+  const combos = combosAparenciaSalvas();
+  if (!Object.prototype.hasOwnProperty.call(combos, nome) && Object.keys(combos).length >= 8) {
+    toast('Você já salvou 8 estilos. Exclua um para adicionar outro.', 'warn'); return;
+  }
+  combos[nome] = aparenciaAtual();
+  try {
+    localStorage.setItem('vybe_appearance_combos', JSON.stringify(combos));
+    renderCombosAparencia();
+    const select = $('#ap_combo_select'); if (select) select.value = nome;
+    if (campo) campo.value = '';
+    toast(`Estilo “${nome}” salvo neste aparelho`);
+  } catch { toast('Não foi possível salvar a combinação neste aparelho.', 'warn'); }
+}
+function aplicarComboAparencia() {
+  const nome = $('#ap_combo_select')?.value;
+  const combo = nome ? combosAparenciaSalvas()[nome] : null;
+  if (!combo) { toast('Escolha uma combinação salva.', 'warn'); return; }
+  Object.keys(APARENCIA).forEach(k => {
+    const valor = combo[k];
+    if (APARENCIA[k].includes(valor)) localStorage.setItem('vybe_' + k, valor);
+  });
+  if (Array.isArray(combo.nav) && combo.nav.length === Object.keys(NAV_NOMES).length && Object.keys(NAV_NOMES).every(k => combo.nav.includes(k))) {
+    localStorage.setItem('vybe_nav', JSON.stringify(combo.nav));
+  }
+  const palette = (PALETTES[combo.palette] || combo.palette === 'custom') ? combo.palette : 'spotify';
+  if (combo.customColor && /^#[0-9a-f]{6}$/i.test(combo.customColor)) localStorage.setItem('vybe_cor_personalizada', combo.customColor);
+  setPalette(palette);
+  aplicarAparencia(); aplicarNav();
+  toast(`Estilo “${nome}” aplicado`);
+}
+function excluirComboAparencia() {
+  const select = $('#ap_combo_select'), nome = select?.value;
+  if (!nome) { toast('Escolha um estilo para excluir.', 'warn'); return; }
+  const combos = combosAparenciaSalvas(); delete combos[nome];
+  localStorage.setItem('vybe_appearance_combos', JSON.stringify(combos));
+  renderCombosAparencia();
+  toast(`Estilo “${nome}” excluído`);
 }
 function navOrdem() {
   const nomes = Object.keys(NAV_NOMES);
@@ -2811,12 +3038,18 @@ function moverNav(chave, passo) {
 function restaurarAparencia() {
   Object.keys(APARENCIA).forEach(k => localStorage.removeItem('vybe_' + k));
   localStorage.removeItem('vybe_nav');
+  localStorage.removeItem('vybe_cor_personalizada');
   setPalette('spotify');
   aplicarAparencia(); aplicarNav();
   const st = $('#ap_st'); if (st) st.textContent = 'Padrão restaurado';
   toast('Aparência restaurada');
 }
 Object.keys(APARENCIA).forEach(chave => $('#ap_' + chave)?.addEventListener('change', e => salvarAparencia(chave, e.target.value)));
+$$('[data-ap-preset]').forEach(btn => btn.addEventListener('click', () => aplicarPresetAparencia(btn.dataset.apPreset)));
+$('#ap_combo_save')?.addEventListener('click', salvarComboAparencia);
+$('#ap_combo_apply')?.addEventListener('click', aplicarComboAparencia);
+$('#ap_combo_delete')?.addEventListener('click', excluirComboAparencia);
+$('#ap_combo_nome')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarComboAparencia(); } });
 $('#ap_reset')?.addEventListener('click', restaurarAparencia);
 $('#ap_nav')?.addEventListener('click', e => {
   const subir = e.target.closest('[data-nav-subir]'), descer = e.target.closest('[data-nav-descer]');
@@ -2824,18 +3057,16 @@ $('#ap_nav')?.addEventListener('click', e => {
   else if (descer) moverNav(descer.dataset.navDescer, 1);
 });
 function applyLiveMode(){const on=liveMode;$$('[data-live]').forEach(x=>x.classList.toggle('live-hidden',!on));['live-settings','live-requests','live-moderation'].forEach(id=>$('#'+id)?.classList.toggle('live-hidden',!on));if(!on&&(['chat','ov'].includes(document.querySelector('.tabs button.on')?.dataset.tab))){document.querySelector('[data-tab="fila"]')?.click();}$('#live-mode').checked=on;}
-function descobertaCard(f,i){return `<article class="mc" data-vid="${esc(f.id)}" title="${esc(f.motivo||'')}">${cover(f.id,'w')}<div class="mc-b"><b class="mc-t" title="${esc(f.titulo)}">${esc(f.titulo)}</b><span class="mc-a">${esc(f.artista||'')}</span>${f.motivo?`<span class="mc-why">${ic('disc')}<span>${esc(f.motivo)}</span></span>`:''}<div class="mc-m">${f.duracao?`<span class="chip">${ic('clock')}${fmt(f.duracao)}</span>`:''}</div></div><div class="mc-x"><button class="ib add" data-descadd="${i}" aria-label="Adicionar à fila">${ic('plus')}</button><button class="ib" data-desconao="${i}" aria-label="Não mostrar" title="Não mostrar">${ic('minus')}</button></div></article>`;}
-function recommendationCard(f,i){return `<article class="mc" data-vid="${esc(f.id)}" title="${esc(f.motivo||'')}">${cover(f.id,'w')}<div class="mc-b"><b class="mc-t" title="${esc(f.titulo)}">${esc(f.titulo)}</b><span class="mc-a">${esc(f.artista||'')}</span>${f.motivo?`<span class="mc-why">${ic('disc')}<span>${esc(f.motivo)}</span></span>`:''}<div class="mc-m">${f.duracao?`<span class="chip">${ic('clock')}${fmt(f.duracao)}</span>`:''}</div></div><div class="mc-x"><button class="ib add" data-recadd="${i}" aria-label="Adicionar à fila">${ic('plus')}</button><button class="ib" data-recomais="${i}" aria-label="Mais como isto" title="Mais como isto">${ic('heart')}</button><button class="ib" data-reconao="${i}" aria-label="Não mostrar" title="Não mostrar">${ic('minus')}</button></div></article>`;}
 const MIXES={
- anime:{nome:'Mix Anime',desc:'Mix automático de trilhas, openings e músicas de anime',terms:['anime','opening','ending','chainsaw man','naruto','one piece','bleach','jujutsu','demon slayer','attack on titan','shingeki','akira','enygma','ado','yoasobi','lisa','aimer','kana boon','eve','kenshi yonezu','hitorie','king gnu']},
- rock:{nome:'Mix Rock',desc:'Mix automático de rock',terms:['rock','metal','punk','alternative','linkin park','nirvana','metallica','acdc','guns n roses','queen','foo fighters','green day','system of a down','slipknot','evanescence']},
- rap:{nome:'Mix Rap',desc:'Mix automático de rap, hip-hop e trap',terms:['rap','hip hop','hip-hop','trap','eminem','drake','kendrick','tupac','50 cent','racionais','7 minutoz','hungria','sid','baco','matuê','matue','teto','l7']},
- pop:{nome:'Mix Pop',desc:'Mix automático de pop',terms:['pop','pop music','taylor swift','dua lipa','ariana','billie eilish','lady gaga','the weeknd','bruno mars','justin bieber','shawn mendes','katy perry']},
- relax:{nome:'Mix Relax',desc:'Mix automático de lo-fi, chill e acústico',terms:['lofi','lo-fi','chill','relax','acoustic','acústico','ambient','piano','sleep','calm','study','jazz','bossa','instrumental']},
- gaming:{nome:'Mix Gaming',desc:'Mix automático de trilhas de games e eletrônica',terms:['game','gaming','ost','soundtrack','trilha sonora','electronic','eletrônica','synthwave','remix','minecraft','undertale','zelda','sonic','final fantasy','genshin','cyberpunk']}
+ anime:{nome:'Mix Anime',desc:'Playlist por estilo: trilhas, openings e músicas de anime',terms:['anime','opening','ending','chainsaw man','naruto','one piece','bleach','jujutsu','demon slayer','attack on titan','shingeki','akira','enygma','ado','yoasobi','lisa','aimer','kana boon','eve','kenshi yonezu','hitorie','king gnu']},
+ rock:{nome:'Mix Rock',desc:'Playlist por estilo: rock',terms:['rock','metal','punk','alternative','linkin park','nirvana','metallica','acdc','guns n roses','queen','foo fighters','green day','system of a down','slipknot','evanescence']},
+ rap:{nome:'Mix Rap',desc:'Playlist por estilo: rap, hip-hop e trap',terms:['rap','hip hop','hip-hop','trap','eminem','drake','kendrick','tupac','50 cent','racionais','7 minutoz','hungria','sid','baco','matuê','matue','teto','l7']},
+ pop:{nome:'Mix Pop',desc:'Playlist por estilo: pop',terms:['pop','pop music','taylor swift','dua lipa','ariana','billie eilish','lady gaga','the weeknd','bruno mars','justin bieber','shawn mendes','katy perry']},
+ relax:{nome:'Mix Relax',desc:'Playlist por estilo: lo-fi, chill e acústico',terms:['lofi','lo-fi','chill','relax','acoustic','acústico','ambient','piano','sleep','calm','study','jazz','bossa','instrumental']},
+ gaming:{nome:'Mix Gaming',desc:'Playlist por estilo: trilhas de games e eletrônica',terms:['game','gaming','ost','soundtrack','trilha sonora','electronic','eletrônica','synthwave','remix','minecraft','undertale','zelda','sonic','final fantasy','genshin','cyberpunk']}
 };
 function mixMatches(style,track){const terms=MIXES[style]?.terms||[];const text=((track.titulo||'')+' '+(track.artista||'')).toLowerCase();return terms.some(term=>text.includes(term));}
-async function createAutoMix(style){
+async function createStyleMix(style){
  const template=MIXES[style];if(!template)return;
  const allTracks=await api('/api/biblioteca?filtro=todas');
  const candidates=(Array.isArray(allTracks)?allTracks:lib).filter(t=>mixMatches(style,t));
@@ -2847,74 +3078,7 @@ async function createAutoMix(style){
  await sincronizar().catch(()=>{});await loadPlaylists();toast(`Mix criado com ${added} música(s)!`);
 }
 async function updatePlaylistCover(id,dataUrl){const r=await api('/api/playlists/'+encodeURIComponent(id),{cover_url:dataUrl},'PUT');if(!r.ok)throw new Error(r.erro||'Não foi possível salvar a capa.');await sincronizar().catch(()=>{});await loadPlaylists();toast('Capa atualizada');}
-function renderDescobertas(){const box=$('#descobertas');if(!box)return;box.classList.toggle('vazio',!descobertas.length);box.innerHTML=descobertas.length?descobertas.map(descobertaCard).join(''):empty('search','Nada novo por aqui','Toque algumas músicas para o VYBE aprender o que procurar.');}
-async function loadDescobertas(forcar){const box=$('#descobertas');if(box&&!descobertas.length)box.innerHTML='<div class="empty"><b>Procurando fora da sua biblioteca…</b></div>';try{descobertas=await api('/api/descobertas?limite=8'+(forcar?'&forcar=1':''));renderDescobertas();}catch{descobertas=[];if(box)box.innerHTML=empty('search','Descobertas indisponíveis','Sem conexão com o catálogo agora. Tente de novo em instantes.');}}
-function renderRecommendations(){const box=$('#recommendations');if(!box)return;box.classList.toggle('vazio',!recommendations.length);box.innerHTML=recommendations.length?recommendations.map(recommendationCard).join(''):empty('disc','Sem sugestões ainda','Pesquise e toque músicas para receber recomendações.');renderColdStart();}
-async function loadRecommendations(){try{recommendations=await api('/api/recomendacoes?superficie=inicio');renderRecommendations();}catch{$('#recommendations').innerHTML=empty('disc','Recomendações indisponíveis','Tente novamente quando estiver conectado.');}}
-
-// ---- motor de recomendações: modo, diversidade, bans e cold start ----
-let recoPrefs = {modo:'equilibrado', diversidade:'media', incluir_descobertas:true, banidos:[], sementes:[]};
-
-function renderColdStart(){
-  const sec=$('#reco-cold');
-  if(!sec) return;
-  sec.classList.toggle('hide',!!recommendations.length);
-  const box=$('#reco-cold-chips');
-  if(box) box.innerHTML=(recoPrefs.sementes||[]).map(n=>`<button type="button" class="reco-chip" data-recocoldsem="${esc(n)}" title="Remover">${ic('check')}<span>${esc(n)}</span></button>`).join('');
-}
-
-function renderBanidos(){
-  const box=$('#reco-banidos');
-  if(!box) return;
-  const lista=recoPrefs.banidos||[];
-  box.innerHTML=lista.length?lista.map(n=>`<button type="button" class="reco-chip" data-recoban="${esc(n)}" title="Deixar de banir">${ic('minus')}<span>${esc(n)}</span></button>`).join(''):'<span class="mut g">Nenhum artista banido.</span>';
-}
-
-async function loadRecoPrefs(){
-  try{ recoPrefs = await api('/api/recomendacoes/preferencias'); }catch{ return; }
-  const modo=$('#reco_modo'); if(modo) modo.value=recoPrefs.modo||'equilibrado';
-  const div=$('#reco_diversidade'); if(div) div.value=recoPrefs.diversidade||'media';
-  const chk=$('#reco_descobertas'); if(chk) chk.checked=!!recoPrefs.incluir_descobertas;
-  renderBanidos(); renderColdStart();
-}
-
-async function salvarRecoPrefs(patch){
-  try{
-    recoPrefs = await api('/api/recomendacoes/preferencias', patch, 'PUT');
-    const st=$('#reco_st'); if(st) st.textContent='Salvo.';
-    renderBanidos(); renderColdStart();
-    await loadRecommendations();
-    await loadDescobertas();
-    toast('Preferências de recomendação salvas');
-  }catch(e){ toast(e.message||'Não foi possível salvar','warn'); }
-}
-
-async function recoFeedback(vid, acao, artista){
-  return api('/api/recomendacoes/feedback',{vid:vid||'',acao,artista:artista||''});
-}
-
-let recoColdBusca = 0;
-async function buscarSementes(termo){
-  const box=$('#reco-cold-sug');
-  if(!box) return;
-  const t=(termo||'').trim();
-  if(t.length<2){ box.innerHTML=''; return; }
-  const marca=++recoColdBusca;
-  try{
-    const achados=await api('/api/catalogo/buscar',{tipo:'artist',q:t});
-    if(marca!==recoColdBusca) return;
-    box.innerHTML=(achados||[]).slice(0,5).map(a=>`<button type="button" class="reco-chip" data-recocoldadd="${esc(a.titulo)}">${ic('plus')}<span>${esc(a.titulo)}</span></button>`).join('');
-  }catch{ if(marca===recoColdBusca) box.innerHTML=''; }
-}
-
-async function adicionarSemente(nome){
-  const atual=(recoPrefs.sementes||[]).slice();
-  if(!nome||atual.length>=3||atual.includes(nome)) return;
-  atual.push(nome);
-  await salvarRecoPrefs({sementes:atual});
-  const box=$('#reco-cold-sug'); if(box) box.innerHTML='';
-  const campo=$('#reco-cold-q'); if(campo) campo.value='';
-}
+let homeRecentes = [], homePlaylists = [];
 const DL_PAGINA = 12;
 let dlMostrados = DL_PAGINA, dlConfirmarEm = 0;
 
@@ -2966,27 +3130,294 @@ function cartaoPlaylist(p, i) {
     <div class="mc-b"><b class="mc-t">${esc(p.nome)}</b><span class="mc-a">Playlist · ${Number(p.track_count || 0)} ${Number(p.track_count || 0) === 1 ? 'música' : 'músicas'}</span></div></article>`;
 }
 
+function renderHomeDate() {
+  const data = $('#home-date');
+  if (data) data.textContent = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'short', day: 'numeric', month: 'short'
+  }).format(new Date()).replace('.', '');
+}
+
+function renderHomeInteligente() {
+  const titulo = $('#home-smart-title');
+  if (!titulo) return;
+  const recomendada = recommendations[0] || null;
+  const retomada = homeRecentes[0] || null;
+  const faixa = recomendada || retomada;
+  const kicker = $('#home-smart-kicker');
+  const descricao = $('#home-smart-desc');
+  const motivo = $('#home-smart-reason');
+  const arte = $('#home-smart-art');
+  const hero = $('#tab-fila .home-hero');
+  const ouvir = $('#home-smart-play');
+  const mais = $('#home-smart-more');
+  const autoEstado = $('#home-auto-state');
+  if (autoEstado) {
+    const modoEfetivo = recommendations[0]?.modo;
+    const nomesModo = {familiar:'priorizando o que você já gosta', equilibrado:'equilibrando familiaridade e novidades', explorar:'ampliando suas descobertas'};
+    autoEstado.textContent = S?.autoplay
+      ? (recoPrefs.modo === 'automatico' && modoEfetivo
+          ? `Automático · ${nomesModo[modoEfetivo] || 'aprendendo seus hábitos'} · fila se renova` 
+          : 'Rádio inteligente ativa · fila se renova automaticamente')
+      : 'Rádio automática pausada · ative a reprodução automática';
+  }
+
+  if (faixa) {
+    if (kicker) kicker.innerHTML = `<i></i> ${recomendada ? 'SELEÇÃO INTELIGENTE · FEITA PARA VOCÊ' : 'CONTINUE DE ONDE PAROU'}`;
+    titulo.textContent = faixa.titulo || 'Sua próxima música';
+    if (descricao) descricao.textContent = faixa.artista || 'Artista desconhecido';
+    if (motivo) motivo.textContent = recomendada
+      ? (faixa.motivo || 'Selecionada com base no que você costuma ouvir.')
+      : 'Sua última faixa ouvida. Continue de onde parou.';
+    if (hero) hero.classList.add('has-featured-cover');
+    if (arte) {
+      arte.classList.add('has-cover');
+      arte.innerHTML = cover(faixa.id, 'home-smart-cover');
+    }
+    if (ouvir) {
+      ouvir.disabled = !faixa.id;
+      ouvir.dataset.homeplay = String(faixa.id || '');
+      ouvir.innerHTML = `${ic('play','f')}<span>${recomendada ? 'Ouvir seleção' : 'Continuar ouvindo'}</span>`;
+    }
+    if (mais) mais.textContent = 'Ver sugestões';
+  } else {
+    if (kicker) kicker.innerHTML = '<i></i> VYBE · APRENDIZADO AUTOMÁTICO';
+    titulo.textContent = 'Sua próxima descoberta começa aqui';
+    if (descricao) descricao.textContent = 'Ouça algumas músicas e o VYBE vai aprender seu gosto.';
+    if (motivo) motivo.textContent = 'Cada reprodução, favorito e música concluída ajuda a personalizar a próxima seleção.';
+    if (hero) hero.classList.remove('has-featured-cover');
+    if (arte) {
+      arte.classList.remove('has-cover');
+      arte.innerHTML = '<span class="home-hero-orbit home-hero-orbit-a"></span><span class="home-hero-orbit home-hero-orbit-b"></span><span class="home-hero-disc"><svg class="ic"><use href="#i-disc"/></svg></span><span class="home-hero-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+    }
+    if (ouvir) {
+      ouvir.disabled = true;
+      ouvir.removeAttribute('data-homeplay');
+      ouvir.innerHTML = `${ic('play','f')}<span>Ouvir seleção</span>`;
+    }
+    if (mais) mais.textContent = 'Explorar músicas';
+  }
+
+  $$('[data-home-mode]').forEach(b => {
+    const ativo = b.dataset.homeMode === (recoPrefs.modo || 'automatico');
+    b.classList.toggle('on', ativo);
+    b.setAttribute('aria-pressed', String(ativo));
+  });
+  const queue = $('#home-reco-queue');
+  if (queue) queue.disabled = !recommendations.length;
+}
+
+function renderRecommendationCard(f, i) {
+  return `<article class="mc reco-item" data-vid="${esc(f.id)}" title="${esc(f.motivo || '')}">
+    ${cover(f.id,'w')}
+    <div class="mc-b"><b class="mc-t" title="${esc(f.titulo)}">${esc(f.titulo)}</b><span class="mc-a">${esc(f.artista || '')}</span>
+      ${f.motivo ? `<span class="mc-why">${ic('sparkles')}<span>${esc(f.motivo)}</span></span>` : ''}
+      <div class="mc-m">${f.duracao ? `<span class="chip">${ic('clock')}${fmt(f.duracao)}</span>` : ''}</div>
+    </div>
+    <div class="mc-x"><button class="ib add" data-recadd="${i}" aria-label="Adicionar à fila">${ic('plus')}</button><button class="ib" data-recomais="${i}" aria-label="Mais como esta" title="Mais como esta">${ic('heart')}</button><button class="ib" data-reconao="${i}" aria-label="Não recomendar esta música" title="Não recomendar">${ic('minus')}</button></div>
+  </article>`;
+}
+
+function descobertaCard(f, i) {
+  return `<article class="mc reco-item" data-vid="${esc(f.id)}" title="${esc(f.motivo || '')}">
+    ${cover(f.id,'w')}
+    <div class="mc-b"><b class="mc-t" title="${esc(f.titulo)}">${esc(f.titulo)}</b><span class="mc-a">${esc(f.artista || '')}</span>
+      ${f.motivo ? `<span class="mc-why">${ic('sparkles')}<span>${esc(f.motivo)}</span></span>` : ''}
+      <div class="mc-m">${f.duracao ? `<span class="chip">${ic('clock')}${fmt(f.duracao)}</span>` : ''}</div>
+    </div>
+    <div class="mc-x"><button class="ib add" data-descadd="${i}" aria-label="Adicionar descoberta à fila">${ic('plus')}</button><button class="ib" data-desconao="${i}" aria-label="Dispensar descoberta" title="Não mostrar">${ic('minus')}</button></div>
+  </article>`;
+}
+
+function renderRecommendations() {
+  const box = $('#recommendations');
+  if (box) {
+    box.classList.toggle('vazio', !recommendations.length);
+    box.innerHTML = recommendations.length
+      ? recommendations.map(renderRecommendationCard).join('')
+      : empty('disc', 'Aprendendo seu gosto', 'Ouça músicas, favorite faixas ou crie playlists para personalizar sua seleção.');
+  }
+  renderColdStart();
+  renderHomeInteligente();
+}
+
+let recoCarregando = false, recoUltimaAtualizacao = 0, descUltimaAtualizacao = 0;
+async function loadRecommendations(forcar = false) {
+  if (recoCarregando) return;
+  if (!forcar && Date.now() - recoUltimaAtualizacao < 45000 && recommendations.length) {
+    renderRecommendations();
+    return;
+  }
+  recoCarregando = true;
+  const box = $('#recommendations');
+  try {
+    if (box && !recommendations.length) box.innerHTML = '<div class="empty"><b>Aprendendo com seu histórico…</b></div>';
+    const resposta = await api('/api/recomendacoes?superficie=inicio&limite=12');
+    recommendations = Array.isArray(resposta) ? resposta : [];
+    recoUltimaAtualizacao = Date.now();
+    renderRecommendations();
+  } catch (e) {
+    if (box) box.innerHTML = empty('disc', 'Recomendações indisponíveis', 'O VYBE tentará atualizar novamente quando a conexão voltar.');
+    recommendations = [];
+    renderHomeInteligente();
+  } finally {
+    recoCarregando = false;
+  }
+}
+
+function renderDescobertas() {
+  const box = $('#descobertas');
+  if (!box) return;
+  box.classList.toggle('vazio', !descobertas.length);
+  box.innerHTML = descobertas.length
+    ? descobertas.map(descobertaCard).join('')
+    : empty('sparkles', 'Novas descobertas aparecem aqui', 'O VYBE procura artistas e músicas relacionados ao que você gosta.');
+}
+
+async function loadDescobertas(forcar = false) {
+  const box = $('#descobertas');
+  if (recoPrefs && recoPrefs.incluir_descobertas === false) {
+    descobertas = [];
+    renderDescobertas();
+    descUltimaAtualizacao = Date.now();
+    return;
+  }
+  if (!forcar && Date.now() - descUltimaAtualizacao < 300000 && descobertas.length) {
+    renderDescobertas();
+    return;
+  }
+  try {
+    if (box && !descobertas.length) box.innerHTML = '<div class="empty"><b>Procurando músicas fora da biblioteca…</b></div>';
+    const resposta = await api('/api/descobertas?limite=8' + (forcar ? '&forcar=1' : ''));
+    descobertas = Array.isArray(resposta) ? resposta : [];
+    descUltimaAtualizacao = Date.now();
+    renderDescobertas();
+  } catch {
+    descobertas = [];
+    if (box) box.innerHTML = empty('sparkles', 'Descobertas indisponíveis', 'Tente novamente quando o catálogo estiver acessível.');
+  }
+}
+
+let recoPrefs = {modo:'automatico', diversidade:'media', incluir_descobertas:true, banidos:[], sementes:[]};
+let recoColdBusca = 0;
+
+function renderColdStart() {
+  const sec = $('#reco-cold');
+  if (!sec) return;
+  const apenasPopulares = recommendations.length > 0 && recommendations.every(f => f.cold_start === true);
+  sec.classList.toggle('hide', (recommendations.length > 0 && !apenasPopulares) || (recoPrefs.sementes || []).length >= 3);
+  const box = $('#reco-cold-chips');
+  if (box) box.innerHTML = (recoPrefs.sementes || []).map(n => `<button type="button" class="reco-chip" data-recocoldsem="${esc(n)}" title="Remover">${ic('check')}<span>${esc(n)}</span></button>`).join('');
+}
+
+function renderBanidos() {
+  const box = $('#reco-banidos');
+  if (!box) return;
+  const lista = recoPrefs.banidos || [];
+  box.innerHTML = lista.length
+    ? lista.map(n => `<button type="button" class="reco-chip" data-recoban="${esc(n)}" title="Liberar artista">${ic('minus')}<span>${esc(n)}</span></button>`).join('')
+    : '<span class="mut g">Nenhum artista ocultado.</span>';
+}
+
+async function loadRecoPrefs() {
+  try { recoPrefs = await api('/api/recomendacoes/preferencias'); }
+  catch { return; }
+  const modo = $('#reco_modo'); if (modo) modo.value = recoPrefs.modo || 'automatico';
+  const diversidade = $('#reco_diversidade'); if (diversidade) diversidade.value = recoPrefs.diversidade || 'media';
+  const descobertasOn = $('#reco_descobertas'); if (descobertasOn) descobertasOn.checked = !!recoPrefs.incluir_descobertas;
+  renderBanidos(); renderColdStart(); renderHomeInteligente();
+}
+
+async function salvarRecoPrefs(patch) {
+  try {
+    recoPrefs = await api('/api/recomendacoes/preferencias', patch, 'PUT');
+    const status = $('#reco_st'); if (status) status.textContent = 'Preferências salvas.';
+    renderBanidos(); renderColdStart();
+    recoUltimaAtualizacao = 0; descUltimaAtualizacao = 0;
+    await loadRecommendations(true);
+    await loadDescobertas(true);
+    renderHomeInteligente();
+    toast('Personalização atualizada');
+  } catch (e) {
+    toast(e.message || 'Não foi possível salvar as preferências.', 'warn');
+  }
+}
+
+async function recoFeedback(vid, acao, artista) {
+  return api('/api/recomendacoes/feedback', {vid:vid || '', acao, artista:artista || ''});
+}
+
+async function buscarSementes(termo) {
+  const box = $('#reco-cold-sug');
+  if (!box) return;
+  const texto = (termo || '').trim();
+  if (texto.length < 2) { box.innerHTML = ''; return; }
+  const marca = ++recoColdBusca;
+  try {
+    const achados = await api('/api/catalogo/buscar', {tipo:'artist', q:texto});
+    if (marca !== recoColdBusca) return;
+    box.innerHTML = (achados || []).slice(0, 5).map(a => `<button type="button" class="reco-chip" data-recocoldadd="${esc(a.titulo)}">${ic('plus')}<span>${esc(a.titulo)}</span></button>`).join('');
+  } catch { if (marca === recoColdBusca) box.innerHTML = ''; }
+}
+
+async function adicionarSemente(nome) {
+  const atual = (recoPrefs.sementes || []).slice();
+  if (!nome || atual.length >= 3 || atual.includes(nome)) return;
+  atual.push(nome);
+  await salvarRecoPrefs({sementes:atual});
+  const box = $('#reco-cold-sug'); if (box) box.innerHTML = '';
+  const campo = $('#reco-cold-q'); if (campo) campo.value = '';
+}
+
+async function enfileirarSelecaoPersonalizada(botao) {
+  if (!recommendations.length) { toast('Ainda não há músicas suficientes para montar a seleção.', 'warn'); return; }
+  if (botao) botao.disabled = true;
+  let adicionadas = 0;
+  try {
+    for (const faixa of recommendations.slice(0, 10)) {
+      const r = await api('/api/add', {id:faixa.id, titulo:faixa.titulo, artista:faixa.artista, duracao:faixa.duracao});
+      if (r && r.ok) adicionadas++;
+    }
+    toast(adicionadas ? `${adicionadas} músicas personalizadas adicionadas à fila.` : 'As músicas sugeridas já estão na fila.');
+    await refresh();
+  } catch (e) {
+    toast(e.message || 'Não foi possível montar a seleção.', 'err');
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+}
+
 async function loadHomeShelves() {
   const h = new Date().getHours();
   const titulo = $('#home-greet');
   if (titulo) titulo.textContent = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-  let recentes = [], playlists = [];
-  try { recentes = await api('/api/biblioteca?filtro=historico&q='); } catch {}
-  try { playlists = await api('/api/playlists'); } catch {}
-  $('#shelf-recentes').innerHTML = recentes.length
-    ? recentes.slice(0, 10).map(cartaoPrateleira).join('')
-    : empty('clock', 'Nada por aqui ainda', 'As músicas que você tocar aparecem nesta prateleira.');
-  $('#shelf-playlists').innerHTML = playlists.length
-    ? playlists.slice(0, 10).map(cartaoPlaylist).join('')
-    : empty('list', 'Sem playlists', 'Crie uma playlist na sua biblioteca.');
-  $('#shelf-recentes').classList.toggle('vazio', !recentes.length);
-  $('#shelf-playlists').classList.toggle('vazio', !playlists.length);
+  renderHomeDate();
+  try { homeRecentes = await api('/api/biblioteca?filtro=historico&q='); }
+  catch { homeRecentes = []; }
+  try { homePlaylists = await api('/api/playlists'); }
+  catch { homePlaylists = []; }
+  const recentes = Array.isArray(homeRecentes) ? homeRecentes : [];
+  const playlists = Array.isArray(homePlaylists) ? homePlaylists : [];
+  const shelfRecentes = $('#shelf-recentes'), shelfPlaylists = $('#shelf-playlists');
+  if (shelfRecentes) {
+    shelfRecentes.innerHTML = recentes.length ? recentes.slice(0, 10).map(cartaoPrateleira).join('')
+      : empty('clock', 'Nada por aqui ainda', 'As músicas que você tocar aparecem nesta prateleira.');
+    shelfRecentes.classList.toggle('vazio', !recentes.length);
+  }
+  if (shelfPlaylists) {
+    shelfPlaylists.innerHTML = playlists.length ? playlists.slice(0, 10).map(cartaoPlaylist).join('')
+      : empty('list', 'Sem playlists', 'Crie uma playlist na sua biblioteca.');
+    shelfPlaylists.classList.toggle('vazio', !playlists.length);
+  }
   const atalhos = [
-    ...playlists.slice(0, 3).map((p, i) => `<button type="button" class="home-tile" data-plsel="${esc(p.id)}"><span class="cv s">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ic('disc')}</span><span class="ht-t">${esc(p.nome)}</span><span class="ht-play">${ic('play', 'f')}</span></button>`),
-    ...recentes.slice(0, 3).map(f => `<article class="home-tile" data-vid="${esc(f.id)}"><span class="cv s"><img src="${thumb(f.id)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="ht-t">${esc(f.titulo)}</span><span class="ht-play">${ic('play', 'f')}</span></article>`),
+    ...playlists.slice(0, 3).map((p, i) => `<button type="button" class="home-tile" data-plsel="${esc(p.id)}"><span class="cv s">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ic('disc')}</span><span class="ht-t">${esc(p.nome)}</span><span class="ht-play">${ic('play','f')}</span></button>`),
+    ...recentes.slice(0, 3).map(f => `<article class="home-tile" data-vid="${esc(f.id)}"><span class="cv s"><img src="${thumb(f.id)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="ht-t">${esc(f.titulo)}</span><span class="ht-play">${ic('play','f')}</span></article>`)
   ];
-  $('#home-shortcuts').innerHTML = atalhos.length ? atalhos.slice(0, 6).join('') : '';
-  $('#home-shortcuts').classList.toggle('hide', !atalhos.length);
+  const shortcuts = $('#home-shortcuts');
+  if (shortcuts) {
+    shortcuts.innerHTML = atalhos.length ? atalhos.slice(0, 6).join('') : '';
+    shortcuts.classList.toggle('hide', !atalhos.length);
+  }
+  renderHomeInteligente();
 }
 
 // Verificação da pasta de downloads (1.9.2): mostra o que sobrou de transferência
@@ -3502,7 +3933,7 @@ const dz = $('#dz');
 ['dragleave','drop'].forEach(n => dz.addEventListener(n, e => { e.preventDefault(); dz.classList.remove('over'); }));
 dz.addEventListener('drop', e => lerArq(e.dataTransfer.files[0]));
 
-setPalette(localStorage.getItem('tm_palette') || 'spotify');aplicarAparencia();aplicarNav();applyLiveMode();$('#auto-download').checked=autoDownload;const spotdlAutoBox=$('#spotdl-auto');if(spotdlAutoBox)spotdlAutoBox.checked=spotdlAuto;
+setPalette(localStorage.getItem('tm_palette') || 'spotify');aplicarAparencia();aplicarNav();renderCombosAparencia();applyLiveMode();$('#auto-download').checked=autoDownload;const spotdlAutoBox=$('#spotdl-auto');if(spotdlAutoBox)spotdlAutoBox.checked=spotdlAuto;
 iniciar();
 setInterval(refresh, 3000);
 let syncBusy = false;

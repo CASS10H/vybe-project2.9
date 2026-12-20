@@ -1,3 +1,13 @@
+# Atualização de interface — personalização modular (código 92 preservado)
+
+- Aparência agora é formada por opções independentes e combináveis: tema, cor, fonte, ícones, animações, escala, superfícies, cantos, densidade, capas, botões, barra e player.
+- Oito combinações prontas podem ser aplicadas como base e editadas livremente.
+- Cor personalizada com escolha automática de cor de texto para contraste.
+- Até oito combinações pessoais podem ser salvas, reaplicadas e excluídas neste aparelho.
+- Temas claros e escuros adicionais receberam regras CSS na folha ativa.
+- Preferências antigas `vybe_*` e `tm_palette` continuam compatíveis; nenhum dado musical é alterado.
+- Detalhes: `PERSONALIZACAO-COMBINAVEL.md`.
+
 # Alterações da versão 1.6.0
 
 ## Cofre dos áudios baixados
@@ -303,3 +313,10 @@ Limitação desta etapa: os tokens já ficam protegidos no Android, mas a sincro
 - Testes: `tests/test_offline_24.py` (8), `tests/test_acessibilidade.py` (5) e dois casos
   novos em `tests/test_migracoes.py` (fila preservada na 2.0, versão futura não rebaixada).
 - versionName 2.4.0, versionCode 55.
+
+## 2026-12-19 — Home inteligente e player
+
+- Home com faixa em destaque baseada em recomendações/histórico e modos de escuta (Familiar, Equilibrado e Explorar), com estado acessível.
+- Player com indicador de estado dinâmico e refinamento visual responsivo.
+- Mantidos os fluxos existentes de reprodução nativa, fila, favoritos, downloads e ajustes.
+- Detalhes: `docs/MELHORIA-HOME-PLAYER-2026.md`.

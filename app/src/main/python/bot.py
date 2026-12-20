@@ -4335,7 +4335,7 @@ def _sementes_salvas(uid):
 @app.get("/api/recomendacoes")
 async def api_recomendacoes(req: Request, limite: int = 16, modo: str = "", superficie: str = ""):
     """Ranking híbrido v2: afinidade, artista, gênero, sessão, transição, coocorrência,
-    popularidade e novidade, com o modo (familiar/equilibrado/explorar) do usuário."""
+    popularidade e novidade, com o modo automático adaptativo ou a preferência manual do usuário."""
     s = auth(req)
     excluir = [x["id"] for x in s.fila[:8]]
     if s.atual:
@@ -4350,7 +4350,8 @@ async def api_recomendacoes(req: Request, limite: int = 16, modo: str = "", supe
         return itens
     # Biblioteca vazia: mostra o que a casa toda mais ouve, como antes.
     rows = db.execute("SELECT f.id,f.titulo,f.artista,f.duracao,SUM(b.tocadas) AS tocadas,0 AS favorita,MAX(b.ultima) AS ultima FROM biblioteca b JOIN faixas f ON f.id=b.vid GROUP BY f.id ORDER BY SUM(b.tocadas) DESC,MAX(b.ultima) DESC LIMIT ?", (limite,)).fetchall()
-    return [{**dict(r), "motivo": "Popular no VYBE", "score": 0.0, "sinais": {}} for r in rows]
+    return [{**dict(r), "motivo": "Popular no VYBE", "score": 0.0, "sinais": {},
+             "cold_start": True, "modo": "equilibrado", "modo_automatico": True} for r in rows]
 
 
 @app.get("/api/recomendacoes/preferencias")
@@ -5173,7 +5174,20 @@ async def api_importar(req: Request):
     return {"ok": True, "msg": f"importando {len(qs)} músicas" + (f" para {playlist_nome}" if playlist_nome else ""), "playlist_id":playlist_id}
 
 
+_android_lock = threading.RLock()
+_android_thread = None
+_android_server = None
+_android_stop_requested = False
+_android_stopped = threading.Event()
+_android_stopped.set()
+
+
 async def main():
+    global _android_server
+    with _android_lock:
+        if _android_stop_requested:
+            return
+
     MUSIC_DIR.mkdir(exist_ok=True)
     GER_DL.limpar_tudo()   # sobras de downloads interrompidos nunca ficam no armazenamento
     # Downloads salvos por versões anteriores ficam em claro: cifra agora, com a chave
@@ -5190,27 +5204,73 @@ async def main():
     if CONVITE == "troque-este-codigo":
         print("⚠️  Defina BOT_CONVITE com um código seu antes de abrir o bot para outras pessoas.")
     print(f"Painel: http://localhost:{PORT}   ({len(SESSOES)} usuário(s) carregado(s))")
-    await uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORT, log_level="warning")).serve()
 
+    servidor = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORT, log_level="warning"))
+    with _android_lock:
+        # A parada pode chegar enquanto o backend ainda está preparando o banco.
+        if _android_stop_requested:
+            servidor.should_exit = True
+        _android_server = servidor
+    try:
+        await servidor.serve()
+    finally:
+        with _android_lock:
+            if _android_server is servidor:
+                _android_server = None
 
-_android_thread = None
-_android_server = None
 
 def android_start():
-    """Inicia o backend local em uma thread dedicada, chamado pelo serviço Android."""
-    global _android_thread
-    import threading
-    if _android_thread and _android_thread.is_alive():
-        return
-    # APK de atualização de uma sessão anterior já foi instalado (ou descartado).
-    atualizacoes.limpar_antigos(BASE)
-    def runner():
-        try:
-            asyncio.run(main())
-        except Exception as exc:
-            print(f"[Android] Falha ao iniciar backend: {exc}")
-    _android_thread = threading.Thread(target=runner, name="BotMusicaLocal", daemon=True)
-    _android_thread.start()
+    """Inicia o backend local e evita servidores duplicados após parar/reiniciar."""
+    global _android_thread, _android_stop_requested
+
+    with _android_lock:
+        thread_atual = _android_thread
+        em_execucao = bool(thread_atual and thread_atual.is_alive())
+        aguardando_parada = em_execucao and _android_stop_requested
+        if em_execucao and not aguardando_parada:
+            return
+
+    # Não tenta abrir a mesma porta enquanto o Uvicorn anterior ainda está encerrando.
+    if aguardando_parada:
+        if not _android_stopped.wait(timeout=15):
+            print("[Android] O backend anterior ainda está encerrando; nova inicialização cancelada.")
+            return
+        # O Event é sinalizado no finally da thread; join garante que ela realmente saiu.
+        if thread_atual and thread_atual is not threading.current_thread():
+            thread_atual.join(timeout=2)
+
+    with _android_lock:
+        if _android_thread and _android_thread.is_alive():
+            return
+        # APK de atualização de uma sessão anterior já foi instalado (ou descartado).
+        atualizacoes.limpar_antigos(BASE)
+        _android_stop_requested = False
+        _android_stopped.clear()
+
+        def runner():
+            try:
+                asyncio.run(main())
+            except Exception as exc:
+                print(f"[Android] Falha ao iniciar backend: {exc}")
+            finally:
+                _android_stopped.set()
+
+        _android_thread = threading.Thread(target=runner, name="BotMusicaLocal", daemon=True)
+        _android_thread.start()
+
+
+def android_stop():
+    """Solicita parada idempotente do Uvicorn, inclusive durante a inicialização."""
+    global _android_stop_requested
+    with _android_lock:
+        _android_stop_requested = True
+        servidor = _android_server
+        em_execucao = bool(_android_thread and _android_thread.is_alive())
+        if servidor is not None:
+            servidor.should_exit = True
+        if not em_execucao:
+            _android_stopped.set()
+        return em_execucao
 
 if __name__ == "__main__":
     try:

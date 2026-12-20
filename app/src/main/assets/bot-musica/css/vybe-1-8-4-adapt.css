@@ -77,9 +77,6 @@ html[data-claro="1"] .smart-chips button{background:rgba(0,0,0,.05)}
 .stats-top li{font-size:13px;display:flex;justify-content:space-between;gap:10px}
 .stats-top li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stats-top li small{color:var(--mu);flex:0 0 auto}
-.mc-x .ib.naogostei{color:var(--mu)}
-.mc-x .ib.naogostei:hover{color:var(--danger)}
-.mc.off{opacity:.45}
 .conexao-aviso{position:fixed;left:0;right:0;top:0;z-index:80;padding:8px 14px;font-size:12.5px;font-weight:600; text-align:center;background:var(--wr);color:#000;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .conexao-aviso.ok{background:var(--ok);color:#04120a}
 details.sis-mais{max-width:680px;border-top:1px solid var(--ln);margin:0 0 4px}
@@ -528,19 +525,6 @@ button.p:active,.vfp-controls .main-play:active,.soc-pub:active{transform:scale(
 /* Tokens do painel antigo ainda citados pela camada de adaptação. */
 :root{--txt:var(--tx);--dim:var(--mu);--acc:var(--ac);--ease:cubic-bezier(.2,.7,.3,1)}
 
-/* ---- recomendações 1.1.0: chips, cold start e cartão de preferências ---- */
-.reco-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.reco-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10);color:var(--tx);font-size:13px;font-weight:600;cursor:pointer}
-.reco-chip:hover{background:rgba(255,255,255,.16)}
-.reco-chip .ic{width:14px;height:14px;color:var(--ac)}
-.reco-chip small{font-size:11px;color:var(--mu);font-weight:500}
-.reco-cold-row{display:flex;gap:8px;margin-top:10px}
-.reco-cold-row input{flex:1;min-width:0}
-.reco-check{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600}
-.reco-check input{width:auto;min-height:0}
-.reco-banidos{margin-top:14px}
-html[data-tema="claro"] .reco-chip{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.10)}
-@media(max-width:380px){.reco-chip{font-size:12px;padding:0 10px}.reco-cold-row{flex-direction:column}}
 
 /* ---- fluxo de adicionar música (1.0.4): modo playlist e estados de ação ---- */
 .mc.pl-add-card{cursor:pointer}

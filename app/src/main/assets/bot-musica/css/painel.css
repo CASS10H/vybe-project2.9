@@ -291,7 +291,7 @@ main{display:block}
 #playlist-add-mode-head{scroll-margin-top:76px}
 .playlist-close{background:rgba(255,255,255,.1)!important;border-radius:999px;min-height:32px;padding:0 14px;font-size:12px}
 .pl-add-head-actions{display:flex;gap:8px;flex:none}
-#automatic-mixes{align-items:stretch;display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:8px}
+#style-mixes{align-items:stretch;display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:8px}
 .mix-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:var(--r);background:var(--s1);margin:0}
 .mix-card:hover{background:var(--s2)}
 .mix-card div{flex:none!important;width:100%}
@@ -744,9 +744,6 @@ html[data-claro="1"] .smart-chips button{background:rgba(0,0,0,.05)}
 .stats-top li{font-size:13px;display:flex;justify-content:space-between;gap:10px}
 .stats-top li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stats-top li small{color:var(--mu);flex:0 0 auto}
-.mc-x .ib.naogostei{color:var(--mu)}
-.mc-x .ib.naogostei:hover{color:var(--danger)}
-.mc.off{opacity:.45}
 
 /* 2.4 — aviso de conexão */
 .conexao-aviso{position:fixed;left:0;right:0;top:0;z-index:80;padding:8px 14px;font-size:12.5px;font-weight:600;
@@ -2663,7 +2660,8 @@ html[data-claro="1"] #vybe-fullplayer:before{box-shadow:0 -14px 30px rgba(20,24,
 #tab-search .search-hint .sh-item{background:none;border-radius:0;padding:12px 0}
 
 /* Biblioteca: os mixes eram grade de dois; viram lista de largura cheia */
-#automatic-mixes{display:block}
+#style-mixes{display:block}
+#automatic-mixes{display:block} /* compatibilidade com a estrutura anterior de mixes */
 #tab-bib .mix-card{grid-template-columns:44px minmax(0,1fr) auto}
 
 /* Social: autor alinhado à esquerda, agora que não há cartão */

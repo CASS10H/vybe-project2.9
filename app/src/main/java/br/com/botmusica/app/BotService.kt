@@ -16,9 +16,11 @@ import com.chaquo.python.android.AndroidPlatform
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 class BotService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private val stopRequested = AtomicBoolean(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -33,6 +35,7 @@ class BotService : Service() {
         acquireWakeLock()
         Thread {
             try {
+                if (stopRequested.get()) return@Thread
                 // O backend decifra os downloads: a chave do Keystore tem de existir antes
                 // de o Python subir (o serviço pode iniciar sem a tela do app aberta).
                 runCatching { MusicVault.garantirChave() }
@@ -40,12 +43,20 @@ class BotService : Service() {
                 copyAssets("bot-musica", File(filesDir, "bot-musica"))
                 ServidorLocal.carregar(this)
                 val porta = ServidorLocal.escolher(this)
+                if (stopRequested.get()) return@Thread
                 if (!Python.isStarted()) Python.start(AndroidPlatform(this))
+                if (stopRequested.get()) return@Thread
                 Python.getInstance()
                     .getModule("app")
                     .callAttr("start", File(filesDir, "bot-musica").absolutePath, porta)
+                if (stopRequested.get()) {
+                    requestPythonStop()
+                    return@Thread
+                }
                 val backendOk = waitForBackend(25_000L)
-                updateNotification(if (backendOk) "Ativo neste celular" else "Backend não respondeu. Abra o VYBE para tentar novamente.")
+                if (!stopRequested.get()) {
+                    updateNotification(if (backendOk) "Ativo neste celular" else "Backend não respondeu. Abra o VYBE para tentar novamente.")
+                }
             } catch (e: Exception) {
                 updateNotification("Erro ao iniciar: ${e.message ?: "verifique os arquivos"}")
                 android.util.Log.e("VYBE", "Falha ao iniciar Python", e)
@@ -56,6 +67,8 @@ class BotService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                stopRequested.set(true)
+                requestPythonStop()
                 releaseWakeLock()
                 stopForeground(true) // compatível com Android 7.1+
                 stopSelf()
@@ -67,7 +80,7 @@ class BotService : Service() {
 
     private fun waitForBackend(timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        while (System.currentTimeMillis() < deadline && !stopRequested.get()) {
             try {
                 val conn = (URL(ServidorLocal.url("/health")).openConnection() as HttpURLConnection)
                 conn.requestMethod = "GET"
@@ -95,6 +108,20 @@ class BotService : Service() {
         } catch (e: Exception) {
             android.util.Log.w("VYBE", "WakeLock indisponível", e)
         }
+    }
+
+    /** A ponte Python pode aguardar o GIL; nunca bloqueia a thread principal do serviço. */
+    private fun requestPythonStop() {
+        if (!Python.isStarted()) return
+        Thread {
+            try {
+                if (Python.isStarted()) {
+                    Python.getInstance().getModule("app").callAttr("stop")
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("VYBE", "Não foi possível solicitar a parada do backend", e)
+            }
+        }.start()
     }
 
     private fun releaseWakeLock() {
@@ -172,6 +199,8 @@ class BotService : Service() {
     }
 
     override fun onDestroy() {
+        stopRequested.set(true)
+        requestPythonStop()
         releaseWakeLock()
         super.onDestroy()
     }

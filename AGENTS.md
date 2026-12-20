@@ -1260,20 +1260,3 @@ Agora o catálogo `public.member_tags` é editável pelo app. Doc:
   permissão de conteúdo nele (403) nem de apagar o repositório.
 - **Publicação 1.1.0**: release id `471796027`, APK 48.412.478 B,
   sha256 `eb7f46f7…c03d48a6`, `minima: 89`.
-
-## Build 1.1.1
-- `app/build.gradle`: `python.exclude 'tests/**'` e `'**/__pycache__/**'` — a suíte ia dentro
-  do `assets/chaquopy/app.imy` (670 KB → 309 KB, APK ~360 KB menor).
-- Testes que fixavam a versão (`test_design_40`, `test_redesign_213`) agora checam o formato
-  de `version.json`, não o número: cada publicação quebrava a suíte.
-- `test_tags_admin.py` usava aspas iguais dentro de f-string (só vale no 3.12+); o app roda
-  3.11. Conferir sintaxe com o Python de build, não com o 3.13 do sistema.
-- `ferramentas/publicar.py`: `REPO` padrão agora é `CASS10H/Vybe-project` (o repo que o app
-  consulta); antes o padrão era o repo de código e a release ficava invisível.
-
-## 1.1.1 publicado (release no ar)
-- `origin` agora é `CASS10H/vybe-project2.9` (o antigo `bot-musica-android` não existe mais para o token).
-- `git push` com PAT: o helper do sistema sobrescreve a credencial; usar
-  `git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=$TOKEN"; }; f' push origin main`.
-- Release v1.1.1 em `CASS10H/Vybe-project` com APK + `.sha256` + `versoes.json`; manifesto
-  `releases/latest/download/versoes.json` confirma atual 1.1.1 / code 93.
