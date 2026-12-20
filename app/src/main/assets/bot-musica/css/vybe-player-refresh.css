@@ -1,0 +1,296 @@
+/* VYBE — Player Refresh 1.0
+   Referência de UX: player musical moderno, capas em destaque, foco na reprodução
+   e controles claros. Camada visual incremental: preserva todos os IDs e eventos. */
+
+/* Mini player persistente: capa + metadados + ações, sem competir com a navegação. */
+.vybe-mini-player {
+  left: 50%;
+  right: auto;
+  bottom: calc(var(--nav) + 12px + var(--inset-b));
+  width: min(calc(100% - 22px), 650px);
+  height: 66px;
+  min-height: 66px;
+  padding: 0 10px;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 42px 42px;
+  gap: 10px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--s2) 92%, transparent);
+  box-shadow: 0 14px 36px rgba(0,0,0,.42), 0 1px 0 rgba(255,255,255,.04) inset;
+  backdrop-filter: blur(22px) saturate(1.25);
+  -webkit-backdrop-filter: blur(22px) saturate(1.25);
+}
+.vybe-mini-player:before { display: none; }
+.vmp-cover, .vmp-cover .cv { width: 46px; height: 46px; border-radius: 10px; }
+.vmp-cover { box-shadow: 0 3px 12px rgba(0,0,0,.25); }
+.vmp-info { min-width: 0; display: grid; align-content: center; gap: 4px; }
+.vmp-info b { color: var(--tx); font-size: 14px; line-height: 1.2; font-weight: 760; letter-spacing: -.018em; }
+.vmp-info small { color: var(--mu); font-size: 12px; line-height: 1.2; }
+.vmp-control {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  justify-self: center;
+  border-radius: 50%;
+  color: var(--tx);
+  background: transparent!important;
+  transition: background .16s ease, transform .16s ease;
+}
+.vmp-control .ic { width: 21px; height: 21px; }
+#vmp-play { background: var(--acgrad)!important; color: var(--onac); box-shadow: 0 5px 14px var(--acglow); }
+#vmp-queue { border: 1px solid rgba(255,255,255,.08); }
+.vmp-bar { top: auto; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--ac), color-mix(in srgb, var(--ac) 35%, transparent)); box-shadow: 0 0 9px var(--acglow); }
+
+/* Player expandido: capa quadrada, fundo atmosférico e controles de reprodução prioritários. */
+#vybe-fullplayer {
+  padding: calc(12px + var(--inset-t)) clamp(18px, 5vw, 30px) calc(16px + var(--inset-b));
+  gap: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+}
+#vybe-fullplayer .vfp-bg {
+  filter: saturate(1.12) blur(1px);
+  transform: scale(1.035);
+  transition: opacity .48s ease;
+}
+#vybe-fullplayer .vfp-bg:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,.22) 0%, rgba(0,0,0,.08) 28%, rgba(0,0,0,.62) 68%, var(--bg) 100%),
+    linear-gradient(90deg, rgba(0,0,0,.16), transparent 50%, rgba(0,0,0,.16));
+}
+#vybe-fullplayer .vfp-top {
+  height: 46px;
+  flex: 0 0 46px;
+  margin: 0 0 6px;
+}
+#vybe-fullplayer .vfp-top > span {
+  min-height: 30px;
+  padding: 0 12px;
+  gap: 8px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 999px;
+  background: rgba(12,16,15,.30);
+  color: rgba(255,255,255,.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+#vybe-fullplayer .vfp-top > span b { font-size: 10px; letter-spacing: .16em; }
+#vybe-fullplayer .vfp-top > span i { width: 7px; height: 7px; }
+#vybe-fullplayer .vfp-top button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 50%;
+  background: rgba(12,16,15,.30)!important;
+  color: #fff;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+#vybe-fullplayer .vfp-top button .ic { width: 19px; height: 19px; }
+#vybe-fullplayer .vfp-stage {
+  flex: 1 1 auto;
+  min-height: 150px;
+  max-height: min(43vh, 390px);
+  margin: clamp(5px, 1.5vh, 14px) 0 clamp(16px, 2.5vh, 24px);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+#vybe-fullplayer .vfp-stage:before {
+  content: "";
+  position: absolute;
+  width: min(72vw, 340px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--acglow);
+  filter: blur(48px);
+  opacity: .6;
+  pointer-events: none;
+}
+#vybe-fullplayer .vfp-art {
+  position: relative;
+  z-index: 1;
+  width: min(78vw, min(40vh, 370px));
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 18px;
+  background: #17201d;
+  box-shadow: 0 26px 64px rgba(0,0,0,.48), 0 0 0 7px rgba(255,255,255,.025);
+}
+#vybe-fullplayer .vfp-art .cv,
+#vybe-fullplayer .vfp-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover!important;
+  object-position: 50% 50%!important;
+}
+#vybe-fullplayer .vfp-meta { flex: 0 0 auto; margin: 0 0 16px; }
+#vybe-fullplayer .vfp-track-info { gap: 12px; align-items: center; }
+#vybe-fullplayer .vfp-text { gap: 5px; }
+#vybe-fullplayer .vfp-meta b {
+  font-size: clamp(22px, 6vw, 29px);
+  line-height: 1.16;
+  font-weight: 820;
+  letter-spacing: -.045em;
+}
+#vybe-fullplayer .vfp-meta small { font-size: 14px; line-height: 1.3; color: rgba(255,255,255,.72); }
+#vybe-fullplayer #vfp-fav {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  background: rgba(255,255,255,.06)!important;
+  color: rgba(255,255,255,.76);
+  font-size: 25px;
+}
+#vybe-fullplayer #vfp-fav.on { color: var(--ac)!important; background: var(--acsoft)!important; }
+#vybe-fullplayer .vfp-progress {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  color: rgba(255,255,255,.72);
+  font-size: 11px;
+}
+#vybe-fullplayer .vfp-progress span { font-variant-numeric: tabular-nums; }
+#vybe-fullplayer .vfp-track { height: 4px; background: rgba(255,255,255,.24); }
+#vybe-fullplayer .vfp-track i { background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.22); }
+#vybe-fullplayer .vfp-track i:after { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.14); }
+#vybe-fullplayer .vfp-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(6px, 3vw, 24px);
+  margin: 0 0 18px;
+}
+#vybe-fullplayer .vfp-controls button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  min-height: 46px;
+  border-radius: 50%;
+  color: rgba(255,255,255,.84);
+  background: transparent!important;
+}
+#vybe-fullplayer .vfp-controls button .ic { width: 22px; height: 22px; }
+#vybe-fullplayer .vfp-controls button.on { color: var(--ac)!important; background: var(--acsoft)!important; }
+#vybe-fullplayer .vfp-controls button.main-play {
+  flex: 0 0 68px;
+  width: 68px;
+  height: 68px;
+  min-height: 68px;
+  border-radius: 50%;
+  background: #fff!important;
+  color: #101412!important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.24);
+}
+#vybe-fullplayer .vfp-controls button.main-play .ic { width: 27px; height: 27px; }
+#vybe-fullplayer .vfp-bottom {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: 9px;
+  min-height: 52px;
+  margin-top: 0;
+  padding: 5px;
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 16px;
+  background: rgba(8,12,11,.25);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+#vybe-fullplayer .vfp-bottom button {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 10px;
+  border-radius: 11px;
+  color: rgba(255,255,255,.88);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: transparent!important;
+}
+#vybe-fullplayer .vfp-bottom button:active { background: rgba(255,255,255,.09)!important; }
+#vybe-fullplayer .vfp-bottom button .ic { width: 18px; height: 18px; }
+#vybe-fullplayer .vfp-sep { display: none; }
+
+/* Fila: bandeja clara, lista escaneável e alvos de toque maiores. */
+#ftray .tray-sheet {
+  max-height: min(84vh, 820px);
+  border: 1px solid rgba(255,255,255,.10);
+  border-bottom: 0;
+  border-radius: 25px 25px 0 0;
+  background: color-mix(in srgb, var(--s1) 96%, transparent);
+  box-shadow: 0 -18px 56px rgba(0,0,0,.38);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+#ftray .tray-head { padding: 4px 17px 13px; }
+#ftray .tray-head b { font-size: 19px; letter-spacing: -.025em; }
+#ftray .tray-head small { font-size: 12px; }
+#ftray .tray-acts { gap: 6px; }
+#ftray .tray-acts button { min-height: 36px; font-size: 12px; }
+#ftray .tray-row { min-height: 60px; padding: 8px 10px; gap: 11px; border-radius: 13px; }
+#ftray .tray-row .cv { width: 44px; height: 44px; border-radius: 9px; }
+#ftray .tray-txt b { font-size: 14px; font-weight: 700; }
+#ftray .tray-txt small { font-size: 12px; }
+#ftray .tray-x { width: 36px; height: 36px; min-height: 36px; }
+
+/* Telas pequenas: reduzir somente a arte e os espaços, nunca o tamanho dos textos. */
+@media (max-height: 720px) and (max-width: 760px) {
+  #vybe-fullplayer { padding-top: calc(7px + var(--inset-t)); padding-bottom: calc(9px + var(--inset-b)); }
+  #vybe-fullplayer .vfp-top { height: 40px; flex-basis: 40px; margin-bottom: 2px; }
+  #vybe-fullplayer .vfp-top button { width: 38px; height: 38px; min-height: 38px; }
+  #vybe-fullplayer .vfp-stage { max-height: 32vh; min-height: 120px; margin: 3px 0 10px; }
+  #vybe-fullplayer .vfp-art { width: min(64vw, 30vh, 250px); border-radius: 15px; }
+  #vybe-fullplayer .vfp-meta { margin-bottom: 10px; }
+  #vybe-fullplayer .vfp-progress { margin-bottom: 11px; }
+  #vybe-fullplayer .vfp-controls { margin-bottom: 10px; }
+  #vybe-fullplayer .vfp-controls button { width: 42px; height: 42px; min-height: 42px; flex-basis: 42px; }
+  #vybe-fullplayer .vfp-controls button.main-play { width: 58px; height: 58px; min-height: 58px; flex-basis: 58px; }
+  #vybe-fullplayer .vfp-bottom { min-height: 46px; }
+  #vybe-fullplayer .vfp-bottom button { min-height: 36px; }
+}
+@media (max-width: 370px) {
+  .vybe-mini-player { grid-template-columns: 42px minmax(0,1fr) 38px 38px; gap: 7px; padding-inline: 8px; }
+  .vmp-cover, .vmp-cover .cv { width: 42px; height: 42px; }
+  .vmp-control { width: 38px; height: 38px; min-height: 38px; }
+  #vybe-fullplayer .vfp-controls { gap: 3px; }
+  #vybe-fullplayer .vfp-bottom button { gap: 5px; padding-inline: 5px; font-size: 11px; }
+}
+@media (min-width: 900px) and (min-height: 620px) {
+  #vybe-fullplayer { width: min(620px, 100%); left: 50%; right: auto; transform: translateX(-50%); }
+  #vybe-fullplayer .vfp-stage { max-height: min(42vh, 420px); }
+  #vybe-fullplayer .vfp-art { width: min(68vw, 390px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vybe-mini-player, .vmp-control, #vybe-fullplayer *, #ftray * { transition-duration: .01ms!important; animation-duration: .01ms!important; }
+}
+html[data-claro="1"] .vybe-mini-player { background: rgba(20,27,24,.96); }

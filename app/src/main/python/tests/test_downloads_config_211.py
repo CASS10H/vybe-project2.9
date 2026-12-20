@@ -93,7 +93,12 @@ class GanchosTests(unittest.TestCase):
     def test_chevron_verdadeiro_na_lista(self):
         self.assertNotIn('<svg class="ic chevron"><use href="#i-skip"/>', HTML)
         self.assertNotIn('<svg class="ic chev"><use href="#i-skip"/>', HTML)
-        self.assertGreaterEqual(HTML.count('<svg class="ic chevron"><use href="#i-chevron"/>'), 7)
+        # Contar chevrons no arquivo inteiro quebra a cada item que entra ou sai do
+        # menu; o que importa é que todo item do menu "mais" tenha o dele.
+        itens = re.findall(r'<button[^>]*class="more-item[^"]*"[^>]*>(.*?)</button>', HTML, re.S)
+        self.assertGreaterEqual(len(itens), 6)
+        for bloco in itens:
+            self.assertIn('href="#i-chevron"', bloco, bloco[:80])
 
 
 if __name__ == "__main__":

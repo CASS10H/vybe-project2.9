@@ -24,6 +24,9 @@
 <link rel="stylesheet" href="css/vybe-pro-screens.css">
 <link rel="stylesheet" href="css/vybe-refined.css">
 <link rel="stylesheet" href="css/vybe-personalizacao.css">
+<link rel="stylesheet" href="css/vybe-ux-polish.css?v=1.2.0">
+<link rel="stylesheet" href="css/vybe-player-refresh.css?v=1.0.0">
+<link rel="stylesheet" href="css/vybe-player-next.css?v=1.0.0">
 
 
 </head>
@@ -62,6 +65,7 @@
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
 <symbol id="i-cfg" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
 <symbol id="i-sys" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
 <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/></symbol>
 <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></symbol>
@@ -165,10 +169,18 @@
     <div class="vfp-bg" id="vfp-bg-b" aria-hidden="true"></div>
     <div class="vfp-top"><button id="vfp-close" aria-label="Minimizar player"><svg class="ic"><use href="#i-x"/></svg></button><span id="vfp-state-line"><i></i><b id="vfp-state-label">TOCANDO AGORA</b></span><button id="vfp-more" aria-label="Ajustes do player" title="Ajustes do player"><svg class="ic"><use href="#i-cfg"/></svg></button></div>
     <div class="vfp-stage"><div class="vfp-art" id="vfp-cover"></div></div>
+    <div class="vfp-visualizer" id="vfp-visualizer" aria-label="Visualizador animado da reprodução" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <section class="vfp-lyrics hide" id="vfp-lyrics" aria-label="Letras sincronizadas">
+      <header><b>Letras</b><button type="button" id="vfp-lyrics-retry">Buscar novamente</button></header>
+      <div id="vfp-lyrics-content" aria-live="polite"><p class="vfp-lyrics-state">Toque uma música para procurar a letra.</p></div>
+      <small id="vfp-lyrics-credit">Letras fornecidas por LRCLIB quando disponíveis.</small>
+    </section>
     <div class="vfp-meta"><div class="vfp-track-info"><div class="vfp-text"><b id="vfp-title">Nada tocando</b><small id="vfp-artist">Escolha uma música</small></div><button id="vfp-fav" aria-label="Favoritar" title="Adicionar às favoritas">♡</button></div></div>
     <div class="vfp-progress"><span id="vfp-current">0:00</span><div class="vfp-track" id="vfp-seek" role="slider" tabindex="0" aria-label="Posição da música" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="vfp-bar"></i></div><span id="vfp-duration">--:--</span></div>
     <div class="vfp-controls"><button id="vfp-shuffle" class="vfp-mode" aria-label="Aleatório" aria-pressed="false"><svg class="ic"><use href="#i-shuffle"/></svg></button><button id="vfp-prev" aria-label="Anterior"><svg class="ic f"><use href="#i-prev"/></svg></button><button id="vfp-play" class="main-play" aria-label="Play ou pausar"><svg class="ic f"><use href="#i-play"/></svg></button><button id="vfp-next" aria-label="Próxima"><svg class="ic f"><use href="#i-skip"/></svg></button><button id="vfp-repeat" class="vfp-mode" aria-label="Repetir desativado" aria-pressed="false"><svg class="ic"><use href="#i-repeat"/></svg></button></div>
-    <div class="vfp-bottom"><button id="vfp-download" aria-label="Baixar música"><svg class="ic"><use href="#i-download"/></svg><span>Baixar</span></button><span class="vfp-sep" aria-hidden="true"></span><button id="vfp-queue" aria-label="Abrir fila"><svg class="ic"><use href="#i-list"/></svg><span>Fila de reprodução</span></button></div>
+    <div class="vfp-bottom"><button id="vfp-download" aria-label="Baixar música"><svg class="ic"><use href="#i-download"/></svg><span>Baixar</span></button><button id="vfp-lyrics-toggle" aria-label="Mostrar letras" aria-pressed="false"><svg class="ic"><use href="#i-chat"/></svg><span>Letras</span></button><button id="vfp-visualizer-toggle" aria-label="Mostrar visualizador" aria-pressed="false"><svg class="ic"><use href="#i-disc"/></svg><span>Visualizador</span></button><button id="vfp-queue" aria-label="Abrir fila"><svg class="ic"><use href="#i-list"/></svg><span>Fila</span></button></div>
   </div>
   <div id="ftray" class="tray hide" role="dialog" aria-modal="true" aria-labelledby="ftray-title">
     <div class="tray-back" id="ftray-back"></div>
@@ -411,14 +423,13 @@
   <div id="tab-mais" class="panel hide">
     <header class="pro-page-head more-screen-head">
       <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / CENTRAL</div>
-      <h1>Seu aplicativo.<br>Suas preferências.</h1>
-      <p>Ferramentas, personalização e recursos da sua conta em um só lugar.</p>
+      <h1>Mais recursos do VYBE.</h1>
+      <p>Importação, ferramentas de transmissão e manutenção do aplicativo.</p>
     </header>
     <section class="more-page">
       <div class="more-section">
-        <div class="more-section-title"><span>APLICATIVO</span><small>Organize e personalize</small></div>
+        <div class="more-section-title"><span>APLICATIVO</span><small>Adicionar conteúdo à sua biblioteca</small></div>
         <div class="more-grid">
-          <button data-tab="cfg" class="more-item"><svg class="ic"><use href="#i-cfg"/></svg><span><b>Configurações</b><small>Conta, reprodução e aparência</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
           <button data-tab="imp" class="more-item"><svg class="ic"><use href="#i-up"/></svg><span><b>Importar músicas</b><small>Adicionar arquivos e playlists</small></span><svg class="ic chevron"><use href="#i-chevron"/></svg></button>
         </div>
       </div>
@@ -449,27 +460,33 @@
 
   <div id="tab-bib" class="panel hide">
     <header class="pro-page-head library-screen-head">
-      <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / BIBLIOTECA</div>
-      <h1>Sua coleção,<br>do seu jeito.</h1>
-      <p>Playlists, favoritas e histórico organizados em um só espaço.</p>
-      <div class="library-head-actions">
-        <button type="button" class="library-main-action" data-plcreate-open><svg class="ic"><use href="#i-plus"/></svg> Nova playlist</button>
-        <button type="button" class="library-alt-action" data-tab="imp"><svg class="ic"><use href="#i-up"/></svg> Importar</button>
+      <div class="library-toolbar">
+        <div class="library-title-copy">
+          <div class="pro-page-overline"><span class="pro-page-mark"></span> VYBE / SUA MÚSICA</div>
+          <h1>Sua biblioteca</h1>
+          <p>Playlists, favoritas e músicas que você ouviu.</p>
+        </div>
+        <div class="library-toolbar-actions">
+          <button type="button" class="library-icon-action" id="library-search-open" aria-label="Buscar na coleção" title="Buscar na coleção"><svg class="ic"><use href="#i-search"/></svg></button>
+          <button type="button" class="library-icon-action library-add" data-plcreate-open aria-label="Criar playlist" title="Criar playlist"><svg class="ic"><use href="#i-plus"/></svg></button>
+        </div>
       </div>
-      <div class="library-total-line"><b id="library-total-tracks">—</b><span>faixas na sua coleção</span></div>
+      <div class="library-total-line"><b id="library-total-tracks">—</b><span>músicas na sua coleção</span><button type="button" class="library-import-link" data-tab="imp"><svg class="ic"><use href="#i-up"/></svg> Importar</button></div>
     </header>
     <div role="tablist" aria-label="Áreas da biblioteca" class="seg library-seg">
-        <button data-library-view="playlists" class="on" role="tab" aria-selected="true"><span class="library-seg-icon"><svg class="ic"><use href="#i-list"/></svg></span><span class="library-seg-copy"><b>Playlists</b><small>Suas listas</small></span><strong id="library-stat-playlists">—</strong></button>
-        <button data-f="favoritas" role="tab" aria-selected="false"><span class="library-seg-icon"><svg class="ic"><use href="#i-heart"/></svg></span><span class="library-seg-copy"><b>Favoritas</b><small>Salvas por você</small></span><strong id="library-stat-favorites">—</strong></button>
-        <button data-f="historico" role="tab" aria-selected="false"><span class="library-seg-icon"><svg class="ic"><use href="#i-clock"/></svg></span><span class="library-seg-copy"><b>Recentes</b><small>Reproduções</small></span><strong id="library-stat-plays">—</strong></button>
+      <button data-library-view="playlists" class="on" role="tab" aria-selected="true"><span>Playlists</span><strong id="library-stat-playlists">—</strong></button>
+      <button data-f="favoritas" role="tab" aria-selected="false"><span>Favoritas</span><strong id="library-stat-favorites">—</strong></button>
+      <button data-f="historico" role="tab" aria-selected="false"><span>Recentes</span><strong id="library-stat-plays">—</strong></button>
     </div>
-    <div class="library-filter-heading"><span>FILTROS DA COLEÇÃO</span><small>Encontre uma faixa específica</small></div>
-    <div class="smart-chips" id="smart-chips">
-      <button type="button" data-f="mais_tocadas">Mais tocadas</button>
-      <button type="button" data-f="esquecidas">Esquecidas</button>
-      <button type="button" data-f="nunca_tocadas">Nunca tocadas</button>
-      <button type="button" data-f="baixadas">Baixadas</button>
-    </div>
+    <details class="library-filter-details">
+      <summary><svg class="ic"><use href="#i-list"/></svg><span>Filtros adicionais</span><small>Mais tocadas, esquecidas e baixadas</small></summary>
+      <div class="smart-chips" id="smart-chips">
+        <button type="button" data-f="mais_tocadas">Mais tocadas</button>
+        <button type="button" data-f="esquecidas">Esquecidas</button>
+        <button type="button" data-f="nunca_tocadas">Nunca tocadas</button>
+        <button type="button" data-f="baixadas">Baixadas</button>
+      </div>
+    </details>
     <div id="library-tracks-card" style="display:none">
       <div class="playlist-add-mode-head hide" id="playlist-add-mode-head">
         <div><span class="downloads-kicker">ADICIONAR À PLAYLIST</span><h2 id="playlist-add-mode-title">Escolha músicas</h2><p class="gd">Toque na música para adicionar. As que já estão na playlist aparecem marcadas.</p></div>
@@ -484,19 +501,25 @@
       <div id="lib"></div>
     </div>
     <div id="library-playlists-card">
-      <div id="mixes-card"><div class="rec-head"><h2>Monte por estilo</h2><span class="playlist-count-label">OPCIONAL</span></div><p class="gd">Escolha um estilo e monte uma playlist usando músicas que já estão na sua biblioteca. Nada é criado sem sua ação.</p><div id="style-mixes">
-<div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#e8467c,#8b2fc9)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Anime</b><small>Trilhas, openings e anime</small></div><button data-mix="anime" type="button">Criar</button></div>
-<div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#f0873a,#b3271f)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Rock</b><small>Rock e guitarras</small></div><button data-mix="rock" type="button">Criar</button></div>
-<div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#4b5563,#111827)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Rap</b><small>Rap, hip-hop e trap</small></div><button data-mix="rap" type="button">Criar</button></div>
-<div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#f9ce34,#ee2a7b)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Pop</b><small>Pop e hits</small></div><button data-mix="pop" type="button">Criar</button></div>
-<div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#3b82f6,#1e3a8a)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Relax</b><small>Lo-fi, chill e acústico</small></div><button data-mix="relax" type="button">Criar</button></div>
-<div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#22d3ee,#7c3aed)"><svg class="ic"><use href="#i-disc"/></svg></span><div style="flex:1;min-width:0"><b>Mix Gaming</b><small>Games, OST e eletrônica</small></div><button data-mix="gaming" type="button">Criar</button></div>
-</div></div>
-<input id="playlist-cover-picker" type="file" accept="image/*" aria-label="Escolher capa da playlist" hidden>
-<div class="playlist-heading"><div><div class="gp"><svg class="ic"><use href="#i-list"/></svg><h2>Suas playlists</h2></div><p class="gd">Sua coleção, organizada do seu jeito.</p></div><button class="library-add" type="button" data-plcreate-open aria-label="Criar playlist">+</button></div>
-      <button class="playlist-create-tile" type="button" data-plcreate-open><span class="create-plus">+</span><span><b>Criar playlist</b><small>Comece sua coleção</small></span></button>
-      <button class="mixes-disclosure" type="button" data-mixes-toggle aria-expanded="false">✦ Mixes por estilo <span>Mostrar</span></button>
-      <div id="pl-create-form" class="row hide"><input id="pl_name" type="text" maxlength="80" aria-label="Nome da nova playlist" placeholder="Nome da playlist"><button class="p" id="bpl_create">Criar</button></div>
+      <input id="playlist-cover-picker" type="file" accept="image/*" aria-label="Escolher capa da playlist" hidden>
+      <div class="playlist-heading">
+        <div><div class="gp"><svg class="ic"><use href="#i-list"/></svg><h2>Suas playlists</h2></div><p class="gd">Suas listas, em um só lugar.</p></div>
+      </div>
+      <div id="pl-create-form" class="playlist-create-panel hide">
+        <div class="playlist-create-fields"><input id="pl_name" type="text" maxlength="80" aria-label="Nome da nova playlist" placeholder="Nome da playlist"><button class="p" id="bpl_create">Criar playlist</button></div>
+        <button class="mixes-disclosure" type="button" data-mixes-toggle aria-expanded="false"><span class="mixes-disclosure-title">Ou criar automaticamente por estilo</span><span class="mixes-disclosure-state">Mostrar</span></button>
+        <div id="mixes-card" style="display:none">
+          <p class="gd">Escolha um estilo. O VYBE vai usar apenas músicas que já estão na sua biblioteca.</p>
+          <div id="style-mixes">
+            <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#e8467c,#8b2fc9)"><svg class="ic"><use href="#i-disc"/></svg></span><div><b>Mix Anime</b><small>Trilhas, openings e anime</small></div><button data-mix="anime" type="button">Criar</button></div>
+            <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#f0873a,#b3271f)"><svg class="ic"><use href="#i-disc"/></svg></span><div><b>Mix Rock</b><small>Rock e guitarras</small></div><button data-mix="rock" type="button">Criar</button></div>
+            <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#4b5563,#111827)"><svg class="ic"><use href="#i-disc"/></svg></span><div><b>Mix Rap</b><small>Rap, hip-hop e trap</small></div><button data-mix="rap" type="button">Criar</button></div>
+            <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#f9ce34,#ee2a7b)"><svg class="ic"><use href="#i-disc"/></svg></span><div><b>Mix Pop</b><small>Pop e hits</small></div><button data-mix="pop" type="button">Criar</button></div>
+            <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#3b82f6,#1e3a8a)"><svg class="ic"><use href="#i-disc"/></svg></span><div><b>Mix Relax</b><small>Lo-fi, chill e acústico</small></div><button data-mix="relax" type="button">Criar</button></div>
+            <div class="mix-card"><span class="mix-icon" style="--mx:linear-gradient(135deg,#22d3ee,#7c3aed)"><svg class="ic"><use href="#i-disc"/></svg></span><div><b>Mix Gaming</b><small>Games, OST e eletrônica</small></div><button data-mix="gaming" type="button">Criar</button></div>
+          </div>
+        </div>
+      </div>
       <div id="pl_list" class="lst" style="margin-top:12px"></div>
     </div>
   </div>
@@ -1285,7 +1308,7 @@
     <button type="button" data-tab="bib" aria-label="Coleção"><svg class="ic"><use href="#i-lib"/></svg><span>Coleção</span></button>
     <button type="button" data-tab="downloads" aria-label="Downloads e modo offline" title="Sua música offline"><svg class="ic"><use href="#i-download"/></svg><span>Offline</span></button>
     <button type="button" data-tab="social" aria-label="Comunidade VYBE" title="Comunidade VYBE"><svg class="ic"><use href="#i-users"/></svg><span>Social</span></button>
-    <button type="button" data-tab="mais" aria-label="Mais opções"><svg class="ic"><use href="#i-cfg"/></svg><span>Mais</span></button>
+    <button type="button" data-tab="mais" aria-label="Mais opções"><svg class="ic"><use href="#i-more"/></svg><span>Mais</span></button>
   </nav>
 </div>
 

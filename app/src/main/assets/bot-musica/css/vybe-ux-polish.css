@@ -1,0 +1,269 @@
+/* VYBE UX POLISH 1.2 — leitura, enquadramento e hierarquia.
+   Camada final não destrutiva: preserva rotas, IDs, dados e ações existentes. */
+
+:root {
+  --ux-border: var(--ln, rgba(255,255,255,.10));
+  --ux-surface: var(--s1, #181818);
+  --ux-surface-soft: var(--s2, #202020);
+}
+
+/* Leitura: reduz microtextos herdados das camadas antigas. */
+body { font-size:15px; }
+small { font-size:12px; }
+.gd, .mut { font-size:13.5px; line-height:1.55; }
+.pro-page-overline, .pro-section-label { font-size:10px; letter-spacing:.11em; }
+.pro-page-head p { font-size:13.5px; line-height:1.55; }
+.pro-section-line { font-size:14px; }
+.pro-section-line small { font-size:12px; }
+.panel button:not([class]) { font-size:13px; }
+.panel input, .panel select, .panel textarea { font-size:15px; }
+
+/* Cabeçalho superior: o atalho de configurações continua claramente visível. */
+.top { min-height:62px; height:62px; padding-inline:16px; }
+.top h2 { font-size:16px; }
+#con { font-size:12px; }
+.top-gear {
+  width:44px; height:44px; min-height:44px;
+  border:1px solid var(--ux-border);
+  border-radius:14px;
+  background:var(--ux-surface)!important;
+  color:var(--tx);
+}
+.top-gear .ic { width:22px; height:22px; }
+.top-gear:active { transform:scale(.96); }
+
+/* Busca e telas gerais: controles e textos com tamanho legível em celular. */
+#tab-search .search-workspace-head h2 { font-size:20px; }
+#tab-search .search-row input { min-height:50px; font-size:16px; }
+#tab-search .search-row .p { min-height:48px; font-size:13px; }
+#tab-search .search-filter { min-height:39px; padding-inline:15px; font-size:12px; }
+#tab-search .search-hint .sh-item b { font-size:13px; }
+#tab-search .search-hint .sh-item small { font-size:12px; line-height:1.45; }
+#tab-mais .more-section-title>span { font-size:10px; }
+#tab-mais .more-section-title>small { font-size:12px; }
+#tab-mais .more-item { min-height:80px; padding:14px; }
+#tab-mais .more-item b { font-size:14px; }
+#tab-mais .more-item small { font-size:12px; line-height:1.45; }
+#tab-mais .more-item>svg:first-child { width:42px; height:42px; }
+#tab-social .soc-head-txt p { font-size:13px; line-height:1.5; }
+#tab-social .soc-nav-btn { min-height:42px; font-size:12px; }
+#tab-downloads .downloads-count-card>span { font-size:10px; }
+#tab-downloads .offline-mode-copy b { font-size:13px; }
+#tab-downloads .offline-mode-copy small { font-size:12px; }
+.tabs button { font-size:11px; }
+.tabs button .ic { width:21px; height:21px; }
+
+/* Coleção: cabeçalho compacto, ações diretas e uma hierarquia única. */
+#tab-bib .library-screen-head {
+  margin:0 0 16px;
+  padding:0;
+  border:0;
+  background:transparent!important;
+  box-shadow:none;
+}
+.library-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.library-title-copy { min-width:0; }
+.library-title-copy .pro-page-overline { margin:0 0 5px; }
+.library-title-copy h1 {
+  margin:0;
+  font-size:clamp(29px, 7.5vw, 36px);
+  line-height:1.08;
+  letter-spacing:-.045em;
+}
+.library-title-copy p { margin:5px 0 0; color:var(--mu); font-size:13px; line-height:1.4; }
+.library-toolbar-actions { display:flex; align-items:center; gap:8px; flex:none; }
+.library-icon-action {
+  display:grid; place-items:center;
+  width:44px; height:44px; min-height:44px;
+  border:1px solid var(--ux-border);
+  border-radius:50%;
+  background:var(--ux-surface)!important;
+  color:var(--tx);
+}
+.library-icon-action .ic { width:21px; height:21px; }
+.library-icon-action:active { transform:scale(.95); }
+.library-total-line {
+  display:flex; align-items:center; gap:7px;
+  margin:14px 0 0;
+  color:var(--mu); font-size:13px;
+}
+.library-total-line b { color:var(--tx); font-size:17px; font-weight:800; }
+.library-import-link {
+  display:inline-flex; align-items:center; gap:6px;
+  min-height:32px; margin-left:auto; padding:0 10px;
+  border:1px solid var(--ux-border); border-radius:999px;
+  color:var(--tx); background:var(--ux-surface)!important;
+  font-size:12px; font-weight:700;
+}
+.library-import-link .ic { width:15px; height:15px; }
+
+#tab-bib .library-seg {
+  display:flex; flex-wrap:nowrap; gap:8px;
+  margin:0 0 13px; padding:0;
+  overflow-x:auto; scrollbar-width:none;
+  border:0; background:transparent;
+}
+#tab-bib .library-seg::-webkit-scrollbar { display:none; }
+#tab-bib .library-seg button {
+  display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; gap:7px;
+  min-height:40px; padding:0 15px;
+  border:1px solid var(--ux-border); border-radius:999px;
+  background:var(--ux-surface); color:var(--tx);
+  font-size:13px; font-weight:700; white-space:nowrap;
+}
+#tab-bib .library-seg button>strong {
+  display:inline-grid; place-items:center;
+  min-width:19px; height:19px; padding:0 4px;
+  border-radius:999px; background:rgba(255,255,255,.09);
+  color:inherit; font-size:11px; font-weight:700;
+}
+#tab-bib .library-seg button.on {
+  border-color:var(--ac); background:var(--ac); color:var(--onac);
+  box-shadow:0 4px 13px var(--acglow);
+}
+#tab-bib .library-seg button.on>strong { background:rgba(0,0,0,.12); color:inherit; }
+
+.library-filter-details { margin:0 0 16px; }
+.library-filter-details>summary {
+  display:flex; align-items:center; gap:9px;
+  min-height:40px; padding:0 2px;
+  color:var(--mu); list-style:none; cursor:pointer;
+  font-size:13px; font-weight:700;
+}
+.library-filter-details>summary::-webkit-details-marker { display:none; }
+.library-filter-details>summary:after { content:'⌄'; margin-left:auto; color:var(--mu2); font-size:17px; }
+.library-filter-details[open]>summary:after { content:'⌃'; }
+.library-filter-details>summary .ic { width:18px; height:18px; color:var(--ac); }
+.library-filter-details>summary small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; font-weight:500; }
+#tab-bib .smart-chips { display:flex; flex-wrap:nowrap; gap:7px; overflow-x:auto; padding:3px 0 8px; scrollbar-width:none; }
+#tab-bib .smart-chips::-webkit-scrollbar { display:none; }
+#tab-bib .smart-chips button {
+  flex:0 0 auto; min-height:37px; padding:0 13px;
+  border:1px solid var(--ux-border); border-radius:999px;
+  background:var(--ux-surface); color:var(--tx);
+  font-size:12px; font-weight:650;
+}
+#tab-bib .smart-chips button.on { border-color:var(--ac); background:var(--acglow); color:var(--tx); }
+
+#tab-bib #library-playlists-card, #tab-bib #library-tracks-card {
+  margin:0; padding:0; border:0; border-radius:0;
+  background:transparent; box-shadow:none;
+}
+#tab-bib .playlist-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 8px; }
+#tab-bib .playlist-heading .gp { gap:8px; }
+#tab-bib .playlist-heading .gp .ic { width:19px; height:19px; color:var(--ac); }
+#tab-bib .playlist-heading h2 { font-size:19px; font-weight:800; letter-spacing:-.03em; }
+#tab-bib .playlist-heading .gd { margin:4px 0 0; font-size:12.5px; }
+#tab-bib #pl_list { display:grid; gap:0; margin-top:7px!important; }
+#tab-bib #pl_list .playlist-row {
+  display:flex; flex-wrap:wrap; align-items:center; gap:5px;
+  min-height:76px; padding:8px 2px;
+  border:0; border-bottom:1px solid var(--ux-border);
+  border-radius:0; background:transparent;
+}
+#tab-bib #pl_list .playlist-row-open { min-height:60px; gap:13px; }
+#tab-bib #pl_list .playlist-cover { width:60px; height:60px; border-radius:11px; box-shadow:none; }
+#tab-bib #pl_list .playlist-meta { display:grid; gap:4px; min-width:0; }
+#tab-bib #pl_list .playlist-name { font-size:15px; font-weight:750; }
+#tab-bib #pl_list .playlist-meta small { font-size:12px; }
+#tab-bib #pl_list .playlist-menu-toggle { width:38px; height:38px; border-radius:50%; font-size:21px; }
+
+/* Criar playlist: formulário fechado por padrão; mixes só aparecem após abrir esta etapa. */
+#tab-bib .playlist-create-panel {
+  display:grid; gap:10px;
+  margin:12px 0 14px; padding:14px;
+  border:1px solid var(--ux-border); border-radius:17px;
+  background:var(--ux-surface);
+}
+#tab-bib .playlist-create-panel.hide { display:none!important; }
+#tab-bib .playlist-create-fields { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+#tab-bib .playlist-create-fields input { min-width:0; min-height:46px; border-radius:12px; font-size:14px; }
+#tab-bib .playlist-create-fields .p { min-height:46px; padding:0 15px; border-radius:12px; font-size:13px; white-space:nowrap; }
+#tab-bib .mixes-disclosure {
+  display:flex; width:100%; align-items:center; justify-content:space-between; gap:10px;
+  min-height:42px; padding:0 2px;
+  border-top:1px solid var(--ux-border); border-radius:0;
+  color:var(--tx); background:transparent!important;
+  font-size:13px; font-weight:700; text-align:left;
+}
+#tab-bib .mixes-disclosure-state { flex:none; color:var(--ac); font-size:12px; font-weight:750; }
+#tab-bib #mixes-card { margin:0; padding:10px 0 2px; border:0; background:transparent; }
+#tab-bib #mixes-card>p { margin:0 0 10px; color:var(--mu); font-size:12.5px; line-height:1.5; }
+#tab-bib #style-mixes { display:grid; grid-template-columns:1fr; gap:7px; }
+#tab-bib #style-mixes .mix-card {
+  display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:10px;
+  min-height:60px; padding:8px 10px;
+  border:1px solid var(--ux-border); border-radius:13px;
+  background:var(--ux-surface-soft);
+}
+#tab-bib #style-mixes .mix-card>div { min-width:0; display:grid; gap:3px; }
+#tab-bib #style-mixes .mix-card b { margin:0; font-size:13px; }
+#tab-bib #style-mixes .mix-card small { margin:0; font-size:12px; }
+#tab-bib #style-mixes .mix-card button { min-height:35px; padding:0 12px; border:1px solid var(--ux-border); border-radius:999px; background:transparent!important; color:var(--tx); font-size:12px; }
+
+/* Linhas da biblioteca e busca: mais espaço para títulos e metadados. */
+#tab-bib #library-tracks-title { margin:12px 0!important; font-size:19px; }
+#tab-bib #qlib { min-height:48px; margin:0 0 12px!important; border-radius:13px; font-size:15px; }
+#tab-bib #lib .mc { min-height:64px; padding:8px 4px; }
+#tab-bib #lib .mc-t { font-size:14px; }
+#tab-bib #lib .mc-a { font-size:12.5px; }
+#tab-bib #bexp_lib { min-height:40px; font-size:12px; }
+
+/* Enquadramento consistente das artes, capas e fotos em todos os destinos. */
+main .cv { overflow:hidden; isolation:isolate; }
+main .cv img,
+main .playlist-cover-image,
+main .pl-cover img,
+main .cat-cover img,
+main .pe-foto-preview img,
+main .av img,
+main .soc-compose-capa img,
+main .soc-mus-capa img,
+main .soc-rank-capa img,
+main .soc-ativ-capa img,
+main .vfp-art img {
+  display:block; width:100%; height:100%;
+  object-fit:cover!important; object-position:50% 50%!important;
+}
+main .playlist-cover-image { position:absolute; inset:0; }
+
+/* Tema claro: mantém contraste sem perder a identidade da interface. */
+html[data-claro="1"] .library-icon-action,
+html[data-claro="1"] .library-import-link,
+html[data-claro="1"] #tab-bib .library-seg button,
+html[data-claro="1"] #tab-bib .smart-chips button { background:var(--s1)!important; }
+html[data-claro="1"] #tab-bib .library-seg button.on { background:var(--ac)!important; color:var(--onac); }
+html[data-claro="1"] #tab-bib #pl_list .playlist-row { border-bottom-color:var(--ux-border); }
+
+@media (max-width:390px) {
+  .library-title-copy h1 { font-size:29px; }
+  .library-title-copy p { max-width:205px; font-size:12px; }
+  .library-toolbar-actions { gap:6px; }
+  .library-icon-action { width:41px; height:41px; min-height:41px; }
+  #tab-bib .library-seg button { min-height:38px; padding:0 12px; font-size:12px; }
+  #tab-bib .playlist-create-fields { grid-template-columns:1fr; }
+  #tab-bib .playlist-create-fields .p { width:100%; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .library-icon-action, #tab-bib .library-seg button { transition:none!important; }
+}
+
+
+/* Ajustes adicionais para não deixar legendas e metadados importantes minúsculos. */
+#tab-fila .home-date,
+#tab-fila .home-sub { font-size:13px; }
+#tab-fila .section-kicker { font-size:10px; }
+#tab-fila .rec-head h2 { font-size:19px; }
+#tab-fila .home-quick-item b { font-size:13px; }
+#tab-fila .home-quick-item small { font-size:12px; line-height:1.35; }
+#tab-fila .home-smart-reason,
+#tab-fila .home-reco-actions small,
+#tab-fila .home-mode-row>span:first-child { font-size:12px; }
+#tab-fila .home-reco-queue { min-height:40px; font-size:12px; }
+.vmp-info b { font-size:14px; }
+.vmp-info small { font-size:12px; }
+#tab-mais .more-section:first-child .more-item { min-height:68px; }
+#tab-cfg .gp h2, #tab-sis .gp h2, #tab-imp .gp h2, #tab-ov .gp h2 { font-size:17px; }
+#tab-cfg .settings-group, #tab-cfg .sw { font-size:14px; }
+#tab-cfg .settings-group small, #tab-cfg .sw small { font-size:12px; }
