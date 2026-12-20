@@ -25,8 +25,8 @@
 <link rel="stylesheet" href="css/vybe-refined.css">
 <link rel="stylesheet" href="css/vybe-personalizacao.css">
 <link rel="stylesheet" href="css/vybe-ux-polish.css?v=1.2.0">
-<link rel="stylesheet" href="css/vybe-player-refresh.css?v=1.0.0">
-<link rel="stylesheet" href="css/vybe-player-next.css?v=1.0.0">
+<link rel="stylesheet" href="css/vybe-player-refresh.css?v=1.1.2">
+<link rel="stylesheet" href="css/vybe-player-next.css?v=1.1.2">
 
 
 </head>
@@ -169,9 +169,6 @@
     <div class="vfp-bg" id="vfp-bg-b" aria-hidden="true"></div>
     <div class="vfp-top"><button id="vfp-close" aria-label="Minimizar player"><svg class="ic"><use href="#i-x"/></svg></button><span id="vfp-state-line"><i></i><b id="vfp-state-label">TOCANDO AGORA</b></span><button id="vfp-more" aria-label="Ajustes do player" title="Ajustes do player"><svg class="ic"><use href="#i-cfg"/></svg></button></div>
     <div class="vfp-stage"><div class="vfp-art" id="vfp-cover"></div></div>
-    <div class="vfp-visualizer" id="vfp-visualizer" aria-label="Visualizador animado da reprodução" aria-hidden="true">
-      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-    </div>
     <section class="vfp-lyrics hide" id="vfp-lyrics" aria-label="Letras sincronizadas">
       <header><b>Letras</b><button type="button" id="vfp-lyrics-retry">Buscar novamente</button></header>
       <div id="vfp-lyrics-content" aria-live="polite"><p class="vfp-lyrics-state">Toque uma música para procurar a letra.</p></div>
@@ -180,7 +177,7 @@
     <div class="vfp-meta"><div class="vfp-track-info"><div class="vfp-text"><b id="vfp-title">Nada tocando</b><small id="vfp-artist">Escolha uma música</small></div><button id="vfp-fav" aria-label="Favoritar" title="Adicionar às favoritas">♡</button></div></div>
     <div class="vfp-progress"><span id="vfp-current">0:00</span><div class="vfp-track" id="vfp-seek" role="slider" tabindex="0" aria-label="Posição da música" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="vfp-bar"></i></div><span id="vfp-duration">--:--</span></div>
     <div class="vfp-controls"><button id="vfp-shuffle" class="vfp-mode" aria-label="Aleatório" aria-pressed="false"><svg class="ic"><use href="#i-shuffle"/></svg></button><button id="vfp-prev" aria-label="Anterior"><svg class="ic f"><use href="#i-prev"/></svg></button><button id="vfp-play" class="main-play" aria-label="Play ou pausar"><svg class="ic f"><use href="#i-play"/></svg></button><button id="vfp-next" aria-label="Próxima"><svg class="ic f"><use href="#i-skip"/></svg></button><button id="vfp-repeat" class="vfp-mode" aria-label="Repetir desativado" aria-pressed="false"><svg class="ic"><use href="#i-repeat"/></svg></button></div>
-    <div class="vfp-bottom"><button id="vfp-download" aria-label="Baixar música"><svg class="ic"><use href="#i-download"/></svg><span>Baixar</span></button><button id="vfp-lyrics-toggle" aria-label="Mostrar letras" aria-pressed="false"><svg class="ic"><use href="#i-chat"/></svg><span>Letras</span></button><button id="vfp-visualizer-toggle" aria-label="Mostrar visualizador" aria-pressed="false"><svg class="ic"><use href="#i-disc"/></svg><span>Visualizador</span></button><button id="vfp-queue" aria-label="Abrir fila"><svg class="ic"><use href="#i-list"/></svg><span>Fila</span></button></div>
+    <div class="vfp-bottom"><button id="vfp-download" aria-label="Baixar música"><svg class="ic"><use href="#i-download"/></svg><span>Baixar</span></button><button id="vfp-lyrics-toggle" aria-label="Mostrar letras" aria-pressed="false"><svg class="ic"><use href="#i-chat"/></svg><span>Letras</span></button><button id="vfp-queue" aria-label="Abrir fila"><svg class="ic"><use href="#i-list"/></svg><span>Fila</span></button></div>
   </div>
   <div id="ftray" class="tray hide" role="dialog" aria-modal="true" aria-labelledby="ftray-title">
     <div class="tray-back" id="ftray-back"></div>

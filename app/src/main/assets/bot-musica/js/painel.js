@@ -249,9 +249,12 @@ function rgbParaHsl(r, g, b) {
 // Escurece e limita a saturação para o texto branco continuar legível.
 function paletaDeTom(h, s) {
   const sat = Math.max(0, s * 100);
+  const acento = hslCss(h, Math.min(82, Math.max(58, sat * 1.28)), 55);
   return {
-    c1: hslCss(h, Math.min(54, Math.max(22, sat * 1.02)), 31),
-    c2: hslCss(h, Math.min(46, Math.max(18, sat * 0.9)), 13),
+    c1: hslCss(h, Math.min(64, Math.max(30, sat * 1.18)), 34),
+    c2: hslCss(h, Math.min(48, Math.max(20, sat * 0.92)), 12),
+    accent: acento,
+    glow: `hsla(${Math.round(h)} ${Math.min(82, Math.max(58, sat * 1.28))}% 55% / .30)`,
   };
 }
 function paletaDoId(id) {
@@ -291,28 +294,42 @@ function corDaImagem(url) {
   });
 }
 // Duas camadas se alternam para a troca de cor acontecer em fade.
-function aplicaPaleta({c1, c2}) {
+function aplicaPaleta({c1, c2, accent, glow}, imagem='') {
   const alvo = camadaFundo === 'a' ? $('#vfp-bg-b') : $('#vfp-bg-a');
   const atual = camadaFundo === 'a' ? $('#vfp-bg-a') : $('#vfp-bg-b');
   if (!alvo || !atual) return;
   alvo.style.setProperty('--c1', c1);
   alvo.style.setProperty('--c2', c2);
+  alvo.style.setProperty('--cover-image', imagem ? `url(\"${imagem}\")` : 'none');
+  const corAcento = accent || c1, brilho = glow || 'rgba(255,255,255,.18)';
+  const player = $('#vybe-fullplayer');
+  if (player) {
+    player.style.setProperty('--track-accent', corAcento);
+    player.style.setProperty('--track-glow', brilho);
+  }
+  const mini = $('#vybe-mini-player');
+  if (mini) {
+    mini.style.setProperty('--track-accent', corAcento);
+    mini.style.setProperty('--track-glow', brilho);
+  }
   alvo.classList.add('on');
   atual.classList.remove('on');
   camadaFundo = camadaFundo === 'a' ? 'b' : 'a';
 }
 async function pintaFundoCapa(a) {
-  const chave = a ? `${a.id || a.vid || ''}|${a.artwork_url || ''}` : '';
+  const chave = a ? `${a.id || a.vid || ''}|${thumb(a.id || a.vid || '')}` : '';
   if (pintaFundoCapa.chave === chave) return;
   pintaFundoCapa.chave = chave;
-  if (!a) return aplicaPaleta({c1: '#2b3a34', c2: '#161d1a'});
+  if (!a) return aplicaPaleta({c1: '#242832', c2: '#101216', accent: '#a78bfa', glow: 'rgba(167,139,250,.28)'}, '');
   let paleta = coresCapa.get(chave);
   if (!paleta) {
-    paleta = (await corDaImagem(a.artwork_url || thumb(a.id || a.vid))) || paletaDoId(a.id || a.vid || a.titulo);
+    const imagemCapa = thumb(a.id || a.vid || '');
+    paleta = (await corDaImagem(imagemCapa)) || paletaDoId(a.id || a.vid || a.titulo);
+    paleta.imagem = imagemCapa;
     if (coresCapa.size > 80) coresCapa.clear();
     coresCapa.set(chave, paleta);
   }
-  if (pintaFundoCapa.chave === chave) aplicaPaleta(paleta);
+  if (pintaFundoCapa.chave === chave) aplicaPaleta(paleta, paleta.imagem || thumb(a.id || a.vid || ''));
 }
 
 function progresso() {
@@ -1835,11 +1852,7 @@ function atualizarLinhaLetra() {
 }
 $('#vfp-lyrics-toggle').addEventListener('click',()=>{
   const on=!vfp.classList.contains('lyrics-open'); vfp.classList.toggle('lyrics-open',on); $('#vfp-lyrics').classList.toggle('hide',!on);
-  $('#vfp-lyrics-toggle').setAttribute('aria-pressed',String(on)); if(on){vfp.classList.remove('visualizer-open');$('#vfp-visualizer-toggle').setAttribute('aria-pressed','false');atualizarLinhaLetra();}
-});
-$('#vfp-visualizer-toggle').addEventListener('click',()=>{
-  const on=!vfp.classList.contains('visualizer-open'); vfp.classList.toggle('visualizer-open',on); $('#vfp-visualizer-toggle').setAttribute('aria-pressed',String(on));
-  if(on){vfp.classList.remove('lyrics-open');$('#vfp-lyrics').classList.add('hide');$('#vfp-lyrics-toggle').setAttribute('aria-pressed','false');}
+  $('#vfp-lyrics-toggle').setAttribute('aria-pressed',String(on)); if(on) atualizarLinhaLetra();
 });
 $('#vfp-lyrics-retry').addEventListener('click',()=>buscarLetrasFaixa(S?.atual,true));
 au.addEventListener('timeupdate',atualizarLinhaLetra);

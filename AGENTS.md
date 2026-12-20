@@ -1260,12 +1260,3 @@ Agora o catálogo `public.member_tags` é editável pelo app. Doc:
   permissão de conteúdo nele (403) nem de apagar o repositório.
 - **Publicação 1.1.0**: release id `471796027`, APK 48.412.478 B,
   sha256 `eb7f46f7…c03d48a6`, `minima: 89`.
-
-## 1.1.3 publicado
-- O container às vezes perde `/tmp` e o JDK: recriar com
-  `sudo apt-get install -y openjdk-21-jdk-headless` e
-  `uv venv /tmp/vtest --python 3.11 && uv pip install --python /tmp/vtest/bin/python -r app/src/main/python/requirements.txt pytest`
-  (a linha `vendor/protobuf3-to-dict` do requirements não resolve no venv; filtrar antes).
-- Pacotes vindos do usuário continuam sendo feitos sobre uma base sem as correções da
-  suíte; conferir sempre: build.gradle excludes, f-string do test_tags_admin, testes de
-  versão fixos, REPO do publicar.py.

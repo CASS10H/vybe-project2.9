@@ -271,15 +271,8 @@
 }
 
 #vybe-fullplayer .vfp-bg {
-  background:
-    radial-gradient(118% 54% at 50% -10%, rgba(30, 215, 96, .22) 0%, rgba(30, 215, 96, .06) 38%, rgba(5, 7, 6, 0) 64%),
-    linear-gradient(180deg, #0a1712 0%, #070c0a 42%, var(--vy-bg) 74%);
-}
-#vybe-fullplayer .vfp-bg:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(80% 44% at 50% 106%, rgba(30, 215, 96, .1) 0%, rgba(5, 7, 6, 0) 62%);
+  background: radial-gradient(118% 54% at 50% -10%, var(--c1, #2b3a34) 0%, transparent 70%),
+              linear-gradient(180deg, var(--c2, #161d1a) 0%, var(--vy-bg) 82%);
 }
 
 #vybe-fullplayer .vfp-top { height: 48px; margin: 0 0 4px; }

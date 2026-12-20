@@ -56,12 +56,29 @@ class PlayerVisualRefreshTests(unittest.TestCase):
         self.assertIn('atualizarLinhaLetra', JS)
         self.assertIn('Não encontramos letras para esta música.', JS)
 
-    def test_visualizador_e_gestos_do_player(self):
-        self.assertIn('id="vfp-visualizer"', HTML)
-        self.assertIn('vfp-visualizer i', (ASSETS / 'css' / 'vybe-player-next.css').read_text(encoding='utf-8'))
+    def test_visualizador_removido_e_gestos_preservados(self):
+        NEXT = (ASSETS / 'css' / 'vybe-player-next.css').read_text(encoding='utf-8')
+        self.assertNotIn('vfp-visualizer', HTML)
+        self.assertNotIn('vfp-visualizer', JS)
+        self.assertNotIn('visualizer-open', JS)
+        self.assertNotIn('Visualizador', HTML)
+        self.assertIn('repeat(3,minmax(0,1fr))', NEXT)
         self.assertIn("api('/api/pular',{})", JS)
         self.assertIn("api('/api/anterior',{})", JS)
         self.assertIn("fecharPlayer()", JS)
+
+    def test_cores_dinamicas_nao_sao_sobrepostas_por_verde_fixo(self):
+        NEXT = (ASSETS / 'css' / 'vybe-player-next.css').read_text(encoding='utf-8')
+        REFRESH = (ASSETS / 'css' / 'vybe-player-refresh.css').read_text(encoding='utf-8')
+        REDESIGN = (ASSETS / 'css' / 'vybe-redesign.css').read_text(encoding='utf-8')
+        self.assertIn("const imagemCapa = thumb(a.id || a.vid || '')", JS)
+        self.assertIn("--track-accent", JS)
+        self.assertIn("--cover-image", JS)
+        self.assertIn("var(--c1", REFRESH)
+        self.assertIn("var(--cover-image,none)", REFRESH)
+        bloco_player = REDESIGN.split("#vybe-fullplayer .vfp-bg {", 1)[1].split("}", 1)[0]
+        self.assertNotIn("rgba(30, 215, 96", bloco_player)
+        self.assertIn("var(--track-accent", NEXT)
 
 
 if __name__ == "__main__":
